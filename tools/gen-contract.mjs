@@ -29,8 +29,11 @@ const camel = (v) => {
   return s;
 };
 let dart = header + '// ignore_for_file: constant_identifier_names\n\n';
-for (const name of ENUMS) {
-  const values = schemas[name].enum;
+// dart:io 의 Platform 과 이름이 겹치지 않게 한다.
+const DART_NAMES = { Platform: 'DevicePlatform' };
+for (const schemaName of ENUMS) {
+  const values = schemas[schemaName].enum;
+  const name = DART_NAMES[schemaName] ?? schemaName;
   dart += `enum ${name} {\n`;
   dart += values.map((v) => `  ${camel(v)}('${v}')`).join(',\n') + ';\n\n';
   dart += `  const ${name}(this.wire);\n  final String wire;\n\n`;

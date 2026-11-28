@@ -7,7 +7,12 @@ export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 
 export function createPool(databaseUrl: string): Db {
-  return new pg.Pool({ connectionString: databaseUrl, max: 10 });
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 10 });
+  // 유휴 연결이 끊겨도(DB 재시작·관리자 종료) 프로세스가 죽지 않게 한다. 다음 요청 때 새 연결을 연다.
+  pool.on('error', (err) => {
+    console.error(JSON.stringify({ level: 'warn', msg: 'db idle connection error', code: (err as { code?: string }).code ?? null }));
+  });
+  return pool;
 }
 
 export async function withTx<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {

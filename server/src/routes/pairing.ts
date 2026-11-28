@@ -169,7 +169,13 @@ export function pairingRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   reg(app, ctx, 'approvePairingRequest', async (req: Req, _reply, auth) => {
     const result = await withTx(db, async (tx) => {
-      const { rows } = await tx.query(`${REQUEST_SELECT} WHERE r.id = $1 FOR UPDATE OF r, i`, [req.params.id]);
+      // 잠금 순서: 초대 → 요청. 같은 초대의 요청들을 동시에 승인해도 교착 없이 하나씩 처리된다
+      // (먼저 잡은 쪽이 같은 초대의 다른 요청을 거절 처리하므로 요청 행을 먼저 잡으면 교착이 생긴다).
+      await tx.query(
+        'SELECT 1 FROM pairing_invites WHERE id = (SELECT invite_id FROM pairing_requests WHERE id = $1) FOR UPDATE',
+        [req.params.id],
+      );
+      const { rows } = await tx.query(`${REQUEST_SELECT} WHERE r.id = $1 FOR UPDATE OF r`, [req.params.id]);
       const r = rows[0];
       // 다른 그룹의 요청은 존재 여부를 드러내지 않는다.
       if (!r || r.group_id !== auth.groupId) throw notFound();
