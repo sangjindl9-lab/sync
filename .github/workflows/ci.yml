@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.24.5'
+  FLUTTER_VERSION: '3.27.4'
   # 앱이 접속할 서버 주소. 저장소 변수(Settings → Variables)에 APP_BASE_URL 을 넣으면 그 값으로 빌드한다.
   APP_BASE_URL: ${{ vars.APP_BASE_URL || 'http://localhost:8080' }}
 

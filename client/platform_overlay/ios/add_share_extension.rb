@@ -16,6 +16,8 @@ bundle_id = runner.build_configurations.first.build_settings['PRODUCT_BUNDLE_IDE
 deployment = '14.0'
 
 ext = project.new_target(:app_extension, 'ShareExtension', :ios, deployment)
+ext.product_reference.name = 'ShareExtension.appex'
+ext.product_reference.path = 'ShareExtension.appex'
 group = project.main_group.find_subpath('ShareExtension', true)
 group.set_source_tree('<group>')
 group.set_path('ShareExtension')
@@ -26,7 +28,10 @@ ext.add_file_references([source])
 
 ext.build_configurations.each do |config|
   s = config.build_settings
+  s['PRODUCT_NAME'] = 'ShareExtension'
   s['PRODUCT_BUNDLE_IDENTIFIER'] = "#{bundle_id}.ShareExtension"
+  s['GENERATE_INFOPLIST_FILE'] = 'NO'
+  s['CODE_SIGN_STYLE'] = 'Automatic'
   s['INFOPLIST_FILE'] = 'ShareExtension/Info.plist'
   s['CODE_SIGN_ENTITLEMENTS'] = 'ShareExtension/ShareExtension.entitlements'
   s['SWIFT_VERSION'] = '5.0'

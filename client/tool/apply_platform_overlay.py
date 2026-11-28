@@ -126,6 +126,9 @@ def windows() -> None:
 
 
 if __name__ == "__main__":
+    # Windows 콘솔(cp1252 등)에서도 한글 안내가 깨지거나 멈추지 않게 한다.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     targets = sys.argv[1:] or ["android", "ios", "windows"]
     for t in targets:
         {"android": android, "ios": ios, "windows": windows}[t]()
