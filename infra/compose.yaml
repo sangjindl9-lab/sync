@@ -1,0 +1,56 @@
+# 로컬 통합 개발 환경: PostgreSQL + S3 호환 저장소(MinIO) + (선택) 서버
+#   docker compose -f infra/compose.yaml up -d            # DB와 저장소만
+#   docker compose -f infra/compose.yaml --profile server up -d --build   # 서버까지
+name: baroieum
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: baroieum
+      POSTGRES_PASSWORD: baroieum
+      POSTGRES_DB: baroieum
+    ports: ['5432:5432']
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U baroieum']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: baroieum
+      MINIO_ROOT_PASSWORD: baroieum-local-secret
+    ports: ['9000:9000', '9001:9001']
+    volumes: ['miniodata:/data']
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    profiles: [server]
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://baroieum:baroieum@postgres:5432/baroieum
+      SERVER_SECRET: ${SERVER_SECRET:-local-dev-secret-local-dev-secret-0123456789}
+      S3_ENDPOINT: http://minio:9000
+      # 실제 휴대폰에서 테스트할 때는 PC의 LAN 주소로 바꾼다. 예) http://192.168.0.10:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_BUCKET: baroieum-relay
+      S3_ACCESS_KEY_ID: baroieum
+      S3_SECRET_ACCESS_KEY: baroieum-local-secret
+      S3_AUTO_CREATE_BUCKET: 'true'
+    ports: ['8080:8080']
+
+volumes:
+  pgdata:
+  miniodata:

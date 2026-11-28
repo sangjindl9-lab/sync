@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+# Flutter
+client/.dart_tool/
+client/build/
+client/.flutter-plugins
+client/.flutter-plugins-dependencies
+client/pubspec.lock.bak
+# 서명키·비밀값은 커밋하지 않는다
+*.jks
+*.keystore
+key.properties
+*.p12
+*.mobileprovision
+*.pfx
+google-services.json
+GoogleService-Info.plist
