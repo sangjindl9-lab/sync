@@ -257,7 +257,7 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
             OutlinedButton.icon(
               onPressed: () {
                 Navigator.pop(sheet);
-                Share.shareXFiles([XFile(outPath, name: name)]);
+                SharePlus.instance.share(ShareParams(files: [XFile(outPath, name: name)]));
               },
               icon: const Icon(Icons.save_alt),
               label: const Text('이 기기에 보관 · 내보내기'),

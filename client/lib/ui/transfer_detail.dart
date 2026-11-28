@@ -240,7 +240,7 @@ class _ItemCard extends StatelessWidget {
         label: const Text('복사'),
       ));
       if (!io.Platform.isWindows) {
-        actions.add(OutlinedButton.icon(onPressed: () => Share.share(item.text!), icon: const Icon(Icons.ios_share), label: const Text('공유')));
+        actions.add(OutlinedButton.icon(onPressed: () => SharePlus.instance.share(ShareParams(text: item.text!)), icon: const Icon(Icons.ios_share), label: const Text('공유')));
       }
       return actions;
     }
@@ -288,7 +288,7 @@ class _ItemCard extends StatelessWidget {
           ));
         } else {
           actions.add(OutlinedButton.icon(
-            onPressed: () => Share.shareXFiles([XFile(path, name: p.basename(path))]),
+            onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(path, name: p.basename(path))])),
             icon: const Icon(Icons.ios_share),
             label: const Text('열기 · 공유'),
           ));

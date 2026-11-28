@@ -22,7 +22,7 @@ abstract class SecretStore {
 class PlatformSecretStore implements SecretStore {
   const PlatformSecretStore();
   static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    aOptions: AndroidOptions(),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
 
