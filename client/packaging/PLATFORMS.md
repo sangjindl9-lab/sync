@@ -90,3 +90,5 @@ ctest --test-dir client/build/windows-native-test -C Release --output-on-failure
 This checks the native known-folder/write boundary, not the live Flutter
 transfer or OS notifications. Acceptance still needs real Android, iPad and
 Windows devices, signing credentials, and the user's authorized relay.
+
+Windows Release: run `pwsh -File client/packaging/windows/Stage-Sqlite.ps1` after building and before Inno Setup. It copies the resolved SQLite runtime next to the executable; debug SQLite auto-provisioning does not guarantee runtime startup in an installer.

@@ -14,7 +14,7 @@ concurrency:
 
 env:
   FLUTTER_VERSION: '3.44.0'
-  BUILD_API_ORIGIN: ${{ vars.BARO_CI_API_ORIGIN || 'https://baroieum.invalid' }}
+  BUILD_API_ORIGIN: ${{ vars.BARO_CI_API_ORIGIN || 'https://barosync-api-staging.up.railway.app' }}
 
 jobs:
   server:
@@ -86,7 +86,7 @@ jobs:
       - run: flutter test --reporter expanded
 
   android:
-    name: Android debug APK (not a store build)
+    name: Android ARM64 debug APK (not a store build)
     needs: flutter
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -107,7 +107,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --debug --dart-define="APP_BASE_URL=$BUILD_API_ORIGIN"
+      - run: flutter build apk --debug --target-platform=android-arm64 --dart-define="APP_BASE_URL=$BUILD_API_ORIGIN"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: baroieum-android-debug-${{ github.run_id }}
@@ -175,6 +175,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: flutter build windows --release "--dart-define=APP_BASE_URL=$env:BUILD_API_ORIGIN"
         working-directory: client
+      - name: Stage Windows SQLite release runtime
+        shell: pwsh
+        run: ./client/packaging/windows/Stage-Sqlite.ps1
       - name: Build installer with Inno Setup
         shell: pwsh
         run: |

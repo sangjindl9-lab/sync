@@ -1,6 +1,9 @@
 import 'package:baroieum/main.dart';
+import 'package:baroieum/api.dart';
+import 'package:baroieum/transfers.dart';
 import 'package:baroieum/transfer_rules.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -27,14 +30,30 @@ void main() {
       expect(safeName('   ..  '), '받은 파일');
     },
   );
-  testWidgets('launch opens Korean onboarding without mocked success', (
+  testWidgets('first launch shows both real Korean onboarding actions', (
     tester,
   ) async {
-    await tester.pumpWidget(const BaroApp());
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(
+      BaroApp(home: DeviceHome(openStore: () async => _EmptyStore())),
+    );
+    await tester.pump();
     await tester.pumpAndSettle();
-    // Plugin-free test host cannot initialize native secure storage.
     expect(find.text('바로동기화'), findsOneWidget);
+    expect(find.text('이 기기로 시작'), findsOneWidget);
+    expect(find.text('기기 연결하기'), findsOneWidget);
     expect(find.text('기기에 저장됨'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+}
+
+class _EmptyStore implements ClientStore {
+  @override
+  Future<String?> get(String key) async => null;
+  @override
+  Future<List<Json>> jobs() async => [];
+  @override
+  Future<List<Json>> shares() async => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

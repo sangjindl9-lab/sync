@@ -17,3 +17,5 @@
 Railway 버킷은 현재 S3 서버 측 암호화 옵션, 객체 버전 관리, 버킷 수명 주기 설정을 지원하지 않습니다. 최초 검증은 합성 데이터로만 하고, 운영 사용자 파일을 받기 전에 저장 암호화와 실패한 멀티파트 정리 정책을 저장소 공급자에서 검증합니다. 문서 사양상 멀티파트 지원과 실제 호환성은 구분합니다. 계정/기존 앱/전역 비용 제한을 수정하지 않습니다.
 
 비공개 테스트 환경에만 `PILOT_ENROLLMENT_CODE`를 별도 비밀 변수로 설정할 수 있습니다. 이 경우 첫 그룹 생성에만 승인된 임시 코드가 필요하고, 추가 기기는 기존의 확인 및 승인 흐름을 따릅니다. 이는 일반 앱 가입이나 사용자 ID/비밀번호가 아닙니다. 코드 자체를 저장소, 공용 산출물, 로그에 넣지 않습니다.
+
+PDF feature dependencies: `dart_pdf_editor` 2.1.0 is Apache-2.0. Preserve its upstream notices and license files on redistribution (including its bundled DejaVu fonts with Bitstream Vera/Arev notices and Fira Sans, Spectral and Lobster assets with SIL Open Font License). `flutter` bundles dependency license notices where packages expose them; verify the packaged notices before publishing.

@@ -39,7 +39,8 @@ class BaroApp extends StatelessWidget {
 }
 
 class DeviceHome extends StatefulWidget {
-  const DeviceHome({super.key});
+  const DeviceHome({super.key, this.openStore});
+  final Future<ClientStore> Function()? openStore;
   @override
   State<DeviceHome> createState() => _DeviceHomeState();
 }
@@ -113,7 +114,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
       });
     try {
       await api.load();
-      final opened = await ClientStore.open();
+      final opened = await (widget.openStore ?? ClientStore.open)();
       store = opened;
       folder = await opened.get('receiveFolder');
       autoSave = await opened.get('autoSave') == '1';
@@ -376,6 +377,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
     String initial = '',
     int lines = 1,
     int maxLength = 64,
+    bool obscure = false,
   }) async {
     final edit = TextEditingController(text: initial);
     final result = await showDialog<String>(
@@ -387,6 +389,9 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           autofocus: true,
           maxLength: maxLength,
           maxLines: lines,
+          obscureText: obscure,
+          autocorrect: !obscure,
+          enableSuggestions: !obscure,
           decoration: InputDecoration(
             labelText: field,
             border: const OutlineInputBorder(),
@@ -418,19 +423,34 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
     final formFactor = shape;
     const pilotEnrollmentCode = String.fromEnvironment('PILOT_ENROLLMENT_CODE');
     await act(() async {
-      final result = await api.request(
+      final publicKey = await api.publicKey();
+      Future<Json> createGroup(String code) => api.request(
         'POST',
         '/groups',
         auth: false,
         data: {
-          'publicKey': await api.publicKey(),
+          'publicKey': publicKey,
           'platform': platform,
           'formFactor': formFactor,
           'label': label.trim(),
-          if (pilotEnrollmentCode.isNotEmpty)
-            'enrollmentCode': pilotEnrollmentCode,
+          if (code.isNotEmpty) 'enrollmentCode': code,
         },
       );
+      Json result;
+      try {
+        result = await createGroup(pilotEnrollmentCode);
+      } on ApiError catch (error) {
+        if (error.code != 'PILOT_ENROLLMENT_REQUIRED') rethrow;
+        if (!mounted) return;
+        final code = await _entry(
+          '테스트 참가',
+          '받은 테스트 참가 코드',
+          obscure: true,
+          maxLength: 128,
+        );
+        if (code == null || code.trim().isEmpty) return;
+        result = await createGroup(code.trim());
+      }
       await api.useDevice(result['deviceId'] as String);
       if (mounted) setState(() {});
     });
