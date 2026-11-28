@@ -120,6 +120,8 @@ def ios() -> None:
         "NSCameraUsageDescription": "다른 기기의 연결용 QR 코드를 읽는 데 카메라를 사용합니다.",
         "NSPhotoLibraryUsageDescription": "보낼 사진과 동영상을 고르는 데 사용합니다.",
         "LSSupportsOpeningDocumentsInPlace": None,
+        # 표준 HTTPS·OS 암호화만 사용 → 수출 규정 면제(업로드마다 묻는 질문 생략)
+        "ITSAppUsesNonExemptEncryption": None,
     }
     for key, value in additions.items():
         if f"<key>{key}</key>" in p:

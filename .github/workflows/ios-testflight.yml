@@ -1,0 +1,65 @@
+name: iOS TestFlight
+
+# 수동 실행 전용. 저장소 Secrets 가 필요하다:
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App Store Connect API 키 .p8 내용 전체)
+on:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.44.0'
+  APP_BASE_URL: ${{ vars.APP_BASE_URL || 'https://baroieum-server-production.up.railway.app' }}
+
+jobs:
+  testflight:
+    name: iOS·iPadOS 서명 빌드 → TestFlight 업로드
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: client
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      BARO_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets 확인
+        run: |
+          for k in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!k}" ]; then echo "::error::저장소 Secrets 에 $k 가 없습니다"; exit 1; fi
+          done
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 플랫폼 뼈대 + 설정 + Share Extension
+        run: |
+          flutter create --platforms=ios --org kr.eumsoft --project-name baroieum .
+          python3 tool/apply_platform_overlay.py ios
+          ruby platform_overlay/ios/add_share_extension.rb
+      - run: flutter pub get
+      - name: Flutter 빌드(서명 전)
+        run: flutter build ios --release --no-codesign --build-number=$BARO_BUILD --dart-define=APP_BASE_URL=${{ env.APP_BASE_URL }}
+      - name: 아카이브(자동 서명) → App Store Connect 업로드
+        run: |
+          set -o pipefail
+          mkdir -p ~/private_keys && printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$HOME/private_keys/AuthKey_$ASC_KEY_ID.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Runner.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive | tail -40
+          cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Runner.xcarchive -exportOptionsPlist build/export.plist \
+            -exportPath build/export "${AUTH[@]}"

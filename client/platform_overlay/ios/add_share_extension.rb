@@ -7,13 +7,23 @@ project_path = File.join('ios', 'Runner.xcodeproj')
 project = Xcodeproj::Project.open(project_path)
 runner = project.targets.find { |t| t.name == 'Runner' } or abort('Runner 타깃을 찾을 수 없습니다')
 
-if project.targets.any? { |t| t.name == 'ShareExtension' }
-  puts 'ShareExtension 타깃이 이미 있습니다'
-  exit 0
-end
 
+existing = project.targets.find { |t| t.name == 'ShareExtension' }
 bundle_id = runner.build_configurations.first.build_settings['PRODUCT_BUNDLE_IDENTIFIER']
 deployment = '15.5'
+pub_version = File.read('pubspec.yaml')[/^version:\s*([0-9.]+)\+?(\d*)/, 0].split(':', 2).last.strip
+marketing = ENV['BARO_VERSION'] || pub_version.split('+').first
+build_no = ENV['BARO_BUILD'] || (pub_version.split('+')[1] || '1')
+
+if existing
+  existing.build_configurations.each do |config|
+    config.build_settings['MARKETING_VERSION'] = marketing
+    config.build_settings['CURRENT_PROJECT_VERSION'] = build_no
+  end
+  project.save
+  puts "ShareExtension 타깃이 이미 있어 버전만 #{marketing} (#{build_no})로 맞췄습니다"
+  exit 0
+end
 
 ext = project.new_target(:app_extension, 'ShareExtension', :ios, deployment)
 ext.product_reference.name = 'ShareExtension.appex'
@@ -37,8 +47,9 @@ ext.build_configurations.each do |config|
   s['SWIFT_VERSION'] = '5.0'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = deployment
   s['TARGETED_DEVICE_FAMILY'] = '1,2'
-  s['MARKETING_VERSION'] = '$(FLUTTER_BUILD_NAME)'
-  s['CURRENT_PROJECT_VERSION'] = '$(FLUTTER_BUILD_NUMBER)'
+  # 확장은 Flutter 의 Generated.xcconfig 를 읽지 않으므로 앱과 같은 버전을 직접 넣는다(다르면 업로드가 거부됨).
+  s['MARKETING_VERSION'] = marketing
+  s['CURRENT_PROJECT_VERSION'] = build_no
   s['SKIP_INSTALL'] = 'YES'
   s['LD_RUNPATH_SEARCH_PATHS'] = '$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks'
 end
