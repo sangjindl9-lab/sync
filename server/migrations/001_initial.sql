@@ -1,0 +1,17 @@
+CREATE TABLE groups (id uuid PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE devices (id uuid PRIMARY KEY, group_id uuid NOT NULL REFERENCES groups, public_key text UNIQUE NOT NULL, platform text NOT NULL CHECK (platform IN ('android','ios','windows')), form_factor text, label text NOT NULL, last_seen_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz);
+CREATE TABLE pairing_invites (id uuid PRIMARY KEY, group_id uuid NOT NULL REFERENCES groups, issuer_id uuid NOT NULL REFERENCES devices, secret_digest text UNIQUE NOT NULL, code_digest text UNIQUE NOT NULL, expires_at timestamptz NOT NULL, consumed_at timestamptz);
+CREATE TABLE pairing_requests (id uuid PRIMARY KEY, invite_id uuid NOT NULL REFERENCES pairing_invites ON DELETE CASCADE, public_key text NOT NULL, platform text NOT NULL, form_factor text, label text NOT NULL, poll_digest text NOT NULL, verification_code text NOT NULL, status text NOT NULL DEFAULT 'PENDING', device_id uuid REFERENCES devices, UNIQUE(invite_id,public_key));
+CREATE UNIQUE INDEX approved_invite_once ON pairing_requests(invite_id) WHERE status='APPROVED';
+CREATE TABLE auth_challenges (id uuid PRIMARY KEY, device_id uuid NOT NULL REFERENCES devices, nonce text NOT NULL, expires_at timestamptz NOT NULL, used_at timestamptz);
+CREATE TABLE sessions (id uuid PRIMARY KEY, device_id uuid NOT NULL REFERENCES devices, refresh_digest text UNIQUE NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz);
+CREATE TABLE rate_limits (key text NOT NULL, minute bigint NOT NULL, hits int NOT NULL, PRIMARY KEY(key,minute));
+CREATE TABLE transfers (id uuid PRIMARY KEY, group_id uuid NOT NULL REFERENCES groups, sender_id uuid NOT NULL REFERENCES devices, recipient_id uuid NOT NULL REFERENCES devices, client_request_id text NOT NULL, request_hash text NOT NULL, reply_to_transfer_id uuid REFERENCES transfers, shortcut_id text, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL, UNIQUE(sender_id,client_request_id));
+CREATE TABLE items (id uuid PRIMARY KEY, transfer_id uuid NOT NULL REFERENCES transfers, client_item_id text NOT NULL, kind text NOT NULL, name text, media_type text, size_bytes bigint NOT NULL CHECK(size_bytes>=0), sha256 text, object_key text, upload_id text, link_url text, text_content text, state text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL, cleanup_pending boolean NOT NULL DEFAULT false, UNIQUE(transfer_id,client_item_id));
+CREATE TABLE receipts (item_id uuid NOT NULL REFERENCES items, recipient_id uuid NOT NULL REFERENCES devices, status text NOT NULL, saved_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(item_id,recipient_id));
+CREATE TABLE outbox_events (id bigserial PRIMARY KEY, recipient_id uuid NOT NULL REFERENCES devices, transfer_id uuid NOT NULL REFERENCES transfers, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX items_expiry ON items(expires_at) WHERE state IN ('RESERVED','UPLOADING','VERIFYING','READY');
+CREATE INDEX items_transfer ON items(transfer_id);
+CREATE INDEX inbox_events ON outbox_events(recipient_id,id);
+CREATE INDEX devices_group ON devices(group_id);
+CREATE INDEX transfers_group ON transfers(group_id);

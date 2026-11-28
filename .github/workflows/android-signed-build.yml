@@ -1,0 +1,131 @@
+name: 바로동기화 signed Android build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: android-release
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+      - name: Validate production backend origin
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+        run: |
+          python3 - <<'PY'
+          import ipaddress
+          import os
+          from urllib.parse import urlsplit
+          value = os.environ.get("APP_BASE_URL", "")
+          u = urlsplit(value)
+          host = (u.hostname or "").lower().rstrip(".")
+          try:
+              is_local_ip = not ipaddress.ip_address(host).is_global
+          except ValueError:
+              is_local_ip = False
+          if (
+              u.scheme.lower() != "https" or "." not in host
+              or is_local_ip or host.endswith((".invalid", ".local", ".test", ".example", ".localhost"))
+              or u.username is not None or u.password is not None
+              or u.path not in ("", "/") or u.query or u.fragment
+              or any(c.isspace() for c in value)
+          ):
+              raise SystemExit("Set APP_BASE_URL to the approved HTTPS deployment origin.")
+          PY
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test --reporter expanded
+      - name: Build signed AAB with approved environment credentials
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
+        run: |
+          umask 077
+          trap 'rm -f -- "$RUNNER_TEMP/baroieum-upload.jks" "$RUNNER_TEMP/baroieum-upload.pem" android/key.properties' EXIT
+          python3 - <<'PY'
+          import base64
+          import os
+          import re
+          from pathlib import Path
+
+          required = ["KEYSTORE_B64", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD"]
+          missing = [k for k in required if not os.environ.get(k)]
+          if missing:
+              raise SystemExit("Missing android-release environment settings: " + ", ".join(missing))
+          expected = os.environ.get("EXPECTED_CERT_SHA256", "").replace(":", "").strip().lower()
+          if not re.fullmatch(r"[0-9a-f]{64}", expected):
+              raise SystemExit("Set ANDROID_UPLOAD_CERT_SHA256 to the registered upload certificate SHA-256.")
+          keystore = Path(os.environ["RUNNER_TEMP"]) / "baroieum-upload.jks"
+          keystore.write_bytes(base64.b64decode("".join(os.environ["KEYSTORE_B64"].split()), validate=True))
+
+          def java_value(value):
+              # Escaping UTF-16 units preserves spaces, separator characters and non-ASCII secrets.
+              units = value.encode("utf-16-be")
+              return "".join("\\u" + units[i:i+2].hex() for i in range(0, len(units), 2))
+
+          properties = {
+              "storeFile": str(keystore),
+              "storePassword": os.environ["STORE_PASSWORD"],
+              "keyAlias": os.environ["KEY_ALIAS"],
+              "keyPassword": os.environ["KEY_PASSWORD"],
+          }
+          Path("android/key.properties").write_text(
+              "".join(f"{k}={java_value(v)}\n" for k, v in properties.items()), encoding="ascii"
+          )
+          PY
+          # Do not pass signing credentials to build child processes via environment.
+          unset KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          flutter build appbundle --release --dart-define="APP_BASE_URL=$APP_BASE_URL"
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          report=$(LC_ALL=C jarsigner -verify "$bundle")
+          grep -Fxq 'jar verified.' <<<"$report"
+          keytool -printcert -rfc -jarfile "$bundle" > "$RUNNER_TEMP/baroieum-upload.pem"
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import ssl
+          from pathlib import Path
+
+          pem = (Path(os.environ["RUNNER_TEMP"]) / "baroieum-upload.pem").read_text()
+          # Reject an unsigned bundle and reject unexpected additional signers.
+          if len(re.findall(r"^Signer #\d+:\s*$", pem, re.M)) != 1:
+              raise SystemExit("Expected exactly one bundle signer.")
+          first = re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", pem, re.S)
+          if not first:
+              raise SystemExit("No upload certificate in AAB.")
+          actual = hashlib.sha256(ssl.PEM_cert_to_DER_cert(first.group())).hexdigest()
+          expected = os.environ["EXPECTED_CERT_SHA256"].replace(":", "").strip().lower()
+          if actual != expected:
+              raise SystemExit("AAB signer does not match the registered Android upload certificate.")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: baroieum-android-signed-${{ github.run_id }}
+          path: client/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7

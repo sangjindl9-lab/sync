@@ -1,0 +1,1879 @@
+openapi: 3.1.0
+info:
+  title: Baro Sync Relay API
+  version: 0.1.0
+  description: Device-scoped relay, not end-to-end encrypted. Signed object URLs are bearer credentials
+    and expire within 60 seconds.
+servers:
+- url: http://127.0.0.1:8787
+  description: Local development only; use HTTPS externally
+security:
+- DeviceBearer: []
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check database connectivity
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: &id003
+                    type: boolean
+                required:
+                - ok
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: &id001 []
+  /v1/groups:
+    post:
+      operationId: createGroup
+      summary: Register the first device
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrollment'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Identity'
+  /v1/auth/challenge:
+    post:
+      operationId: createChallenge
+      summary: Issue a single-use 60-second nonce
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challengeId: &id002
+                    type: string
+                    format: uuid
+                  nonce:
+                    type: string
+                required:
+                - challengeId
+                - nonce
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deviceId: *id002
+              required:
+              - deviceId
+  /v1/auth/token:
+    post:
+      operationId: issueTokens
+      summary: Verify Ed25519 signature of decoded nonce
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Access'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deviceId: *id002
+                challengeId: *id002
+                signature:
+                  type: string
+              required:
+              - deviceId
+              - challengeId
+              - signature
+  /v1/auth/refresh:
+    post:
+      operationId: rotateToken
+      summary: Rotate hashed refresh token
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Access'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required:
+              - refreshToken
+  /v1/pairing/invites:
+    post:
+      operationId: createInvite
+      summary: Create a five-minute QR secret and manual code
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+  /v1/pairing/requests:
+    post:
+      operationId: requestPairing
+      summary: Submit one pairing credential and immutable device identity
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingPairing'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairingRequest'
+    get:
+      operationId: pendingPairings
+      summary: List this device’s pending approvals
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requests:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: *id002
+                        label:
+                          type: string
+                        platform:
+                          type: string
+                        formFactor:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        verificationCode:
+                          type: string
+                        expiresAt: &id005
+                          type: string
+                          format: date-time
+                      required:
+                      - id
+                      - label
+                      - platform
+                      - formFactor
+                      - verificationCode
+                      - expiresAt
+                required:
+                - requests
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/pairing/requests/{id}:
+    get:
+      operationId: pollPairing
+      summary: Check a pairing request using its poll secret
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingStatus'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Request limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds before the current limit window resets
+              schema:
+                type: integer
+                minimum: 1
+      security:
+      - PairingBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+  /v1/pairing/requests/{id}/approve:
+    post:
+      operationId: approvePairing
+      summary: Approve after comparing the six-digit confirmation
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingStatus'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                verificationCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+              required:
+              - verificationCode
+  /v1/devices:
+    get:
+      operationId: listDevices
+      summary: List this group’s devices
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Device'
+                required:
+                - devices
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/devices/{id}:
+    patch:
+      operationId: renameDevice
+      summary: Rename an active device in the group
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: *id002
+                  label:
+                    type: string
+                required:
+                - id
+                - label
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+              required:
+              - label
+    delete:
+      operationId: revokeDevice
+      summary: Revoke device and sessions
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: *id002
+                  revoked: *id003
+                required:
+                - id
+                - revoked
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+  /v1/devices/{id}/shortcuts:
+    get:
+      operationId: listShortcuts
+      summary: Get published Windows shortcut IDs and labels
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: &id004
+                type: object
+                properties:
+                  shortcuts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Shortcut'
+                required:
+                - shortcuts
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+    put:
+      operationId: replaceShortcuts
+      summary: Replace the caller Windows device’s shortcut registry; never upload local paths
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: *id004
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *id004
+  /v1/transfers:
+    post:
+      operationId: beginTransfer
+      summary: Create a transfer or return the existing client request
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: QUOTA_EXCEEDED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferInput'
+  /v1/transfers/{id}:
+    get:
+      operationId: transfer
+      summary: Return current item and receipt states
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+  /v1/items/{id}/upload:
+    post:
+      operationId: startUpload
+      summary: Start or resume object multipart upload
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+    get:
+      operationId: uploadStatus
+      summary: Read the authoritative uploaded part list
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+    delete:
+      operationId: cancelUpload
+      summary: Cancel a relay item before it becomes ready
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                required:
+                - state
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+  /v1/items/{id}/upload/parts:
+    post:
+      operationId: signUploadPart
+      summary: Sign direct PUT with exact Content-Length
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                  sizeBytes:
+                    type: integer
+                  expiresIn:
+                    type: integer
+                    maximum: 60
+                required:
+                - url
+                - sizeBytes
+                - expiresIn
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                number:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+              required:
+              - number
+  /v1/items/{id}/upload/complete:
+    post:
+      operationId: completeUpload
+      summary: Verify bytes and full SHA-256 before making item available
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: PAIRING_ALREADY_USED / UPLOAD_INCOMPLETE / conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: HASH_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parts:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Part'
+              required:
+              - parts
+  /v1/inbox:
+    get:
+      operationId: inbox
+      summary: Fetch initial inbox or changes since the cursor
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Item'
+                  cursor:
+                    type: string
+                  hasMore: *id003
+                required:
+                - items
+                - cursor
+                - hasMore
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        description: Opaque numeric-string cursor returned by previous successful sync.
+  /v1/items/{id}/download:
+    post:
+      operationId: download
+      summary: Issue recipient-only short-lived object URL
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                  expiresIn:
+                    type: integer
+                    maximum: 60
+                required:
+                - url
+                - expiresIn
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: PAIRING_EXPIRED / ITEM_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+  /v1/items/{id}/receipt:
+    put:
+      operationId: receipt
+      summary: Write a recipient acknowledgement idempotently
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itemId: *id002
+                  status:
+                    type: string
+                  savedAt: *id005
+                required:
+                - itemId
+                - status
+                - savedAt
+        '400':
+          description: INVALID_INPUT / INVALID_LINK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_INPUT
+                message: 입력값을 확인하세요.
+                requestId: req-1
+                retryable: false
+                fields:
+                - path:
+                  - items
+                  - 0
+                  - sizeBytes
+                  code: too_small
+        '401':
+          description: UNAUTHENTICATED / DEVICE_REVOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND (includes objects from other groups)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Transient storage or service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptInput'
+components:
+  securitySchemes:
+    DeviceBearer:
+      type: http
+      scheme: bearer
+    PairingBearer:
+      type: http
+      scheme: bearer
+      description: The individual pairing request pollSecret, not a device access token.
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        retryable: *id003
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: array
+                items:
+                  anyOf:
+                  - type: string
+                  - type: integer
+              code:
+                type: string
+            required:
+            - path
+            - code
+      required:
+      - code
+      - message
+      - requestId
+      - retryable
+    Identity:
+      type: object
+      properties:
+        publicKey: &id006
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        platform: &id007
+          type: string
+          enum:
+          - android
+          - ios
+          - windows
+        label: &id008
+          type: string
+          minLength: 1
+          maxLength: 100
+        formFactor: &id009
+          type: string
+          enum:
+          - phone
+          - tablet
+          - desktop
+      required:
+      - publicKey
+      - platform
+      - label
+    Enrollment:
+      type: object
+      properties:
+        groupId: *id002
+        deviceId: *id002
+      required:
+      - groupId
+      - deviceId
+    PairingRequest:
+      type: object
+      properties:
+        publicKey: *id006
+        platform: *id007
+        label: *id008
+        formFactor: *id009
+        code:
+          type: string
+          minLength: 8
+          maxLength: 8
+        secret:
+          type: string
+          minLength: 32
+          maxLength: 32
+        installationId:
+          type: string
+          maxLength: 128
+      required:
+      - publicKey
+      - platform
+      - label
+      oneOf:
+      - required:
+        - code
+      - required:
+        - secret
+    Access:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+      required:
+      - accessToken
+      - refreshToken
+    Invite:
+      type: object
+      properties:
+        id: *id002
+        code:
+          type: string
+        secret:
+          type: string
+        expiresAt: *id005
+      required:
+      - id
+      - code
+      - secret
+      - expiresAt
+    PendingPairing:
+      type: object
+      properties:
+        id: *id002
+        pollSecret:
+          type: string
+        verificationCode:
+          type: string
+        expiresAt: *id005
+      required:
+      - id
+      - pollSecret
+      - verificationCode
+      - expiresAt
+    PairingStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+        deviceId:
+          anyOf:
+          - *id002
+          - type: 'null'
+        groupId:
+          anyOf:
+          - *id002
+          - type: 'null'
+        expiresAt: *id005
+      required:
+      - status
+      - deviceId
+      - groupId
+    Device:
+      type: object
+      properties:
+        id: *id002
+        label:
+          type: string
+        platform: *id007
+        formFactor:
+          anyOf:
+          - *id009
+          - type: 'null'
+        lastSeenAt: *id005
+        revokedAt:
+          anyOf:
+          - *id005
+          - type: 'null'
+      required:
+      - id
+      - label
+      - platform
+      - formFactor
+      - lastSeenAt
+      - revokedAt
+    Part:
+      type: object
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        etag:
+          type: string
+          maxLength: 128
+        size:
+          type: integer
+          minimum: 0
+      required:
+      - number
+      - etag
+    ItemInput:
+      type: object
+      properties:
+        clientItemId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        kind: &id010
+          type: string
+          enum:
+          - FILE
+          - URL
+          - TEXT
+        name:
+          type: string
+          maxLength: 255
+        mediaType:
+          type: string
+          maxLength: 120
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 1073741824
+        sha256:
+          type: string
+          pattern: ^[0-9a-fA-F]{64}$
+        text:
+          type: string
+          maxLength: 65536
+        url:
+          type: string
+          maxLength: 4096
+      required:
+      - clientItemId
+      - kind
+      oneOf:
+      - properties:
+          kind:
+            const: FILE
+        required:
+        - name
+        - sizeBytes
+        - sha256
+      - properties:
+          kind:
+            const: URL
+        required:
+        - url
+      - properties:
+          kind:
+            const: TEXT
+        required:
+        - text
+    Item:
+      type: object
+      properties:
+        id: *id002
+        transferId: *id002
+        clientItemId:
+          type: string
+        kind: *id010
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        mediaType:
+          anyOf:
+          - type: string
+          - type: 'null'
+        sizeBytes:
+          type: integer
+          minimum: 0
+        sha256:
+          anyOf:
+          - type: string
+          - type: 'null'
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+        text:
+          anyOf:
+          - type: string
+          - type: 'null'
+        state:
+          type: string
+          enum:
+          - RESERVED
+          - UPLOADING
+          - VERIFYING
+          - READY
+          - EXPIRED
+          - CANCELED
+          - FAILED
+        expiresAt: *id005
+        createdAt: *id005
+        senderId: *id002
+        recipientDeviceId: *id002
+        replyToTransferId:
+          anyOf:
+          - *id002
+          - type: 'null'
+        shortcutId:
+          anyOf:
+          - type: string
+          - type: 'null'
+        receiptStatus:
+          anyOf:
+          - type: string
+            enum:
+            - SAVED
+            - COPIED
+            - OPENED
+          - type: 'null'
+        savedAt:
+          anyOf:
+          - *id005
+          - type: 'null'
+      required:
+      - id
+      - transferId
+      - clientItemId
+      - kind
+      - name
+      - mediaType
+      - sizeBytes
+      - sha256
+      - url
+      - text
+      - state
+      - expiresAt
+      - createdAt
+      - senderId
+      - recipientDeviceId
+      - replyToTransferId
+      - shortcutId
+      - receiptStatus
+      - savedAt
+    Shortcut:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,120}$
+        label:
+          type: string
+          maxLength: 80
+      required:
+      - id
+      - label
+    Transfer:
+      type: object
+      properties:
+        transferId: *id002
+        senderId: *id002
+        recipientDeviceId: *id002
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+      required:
+      - transferId
+      - items
+    TransferInput:
+      type: object
+      properties:
+        recipientDeviceId: *id002
+        clientRequestId:
+          type: string
+          maxLength: 128
+        replyToTransferId: *id002
+        shortcutId:
+          type: string
+          maxLength: 120
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemInput'
+          minItems: 1
+          maxItems: 100
+      required:
+      - recipientDeviceId
+      - clientRequestId
+      - items
+    Upload:
+      type: object
+      properties:
+        partSize:
+          type: integer
+        state:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Part'
+      required:
+      - partSize
+      - state
+      - parts
+    ReceiptInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - SAVED
+          - COPIED
+          - OPENED
+      required:
+      - status

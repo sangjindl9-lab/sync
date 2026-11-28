@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: baro
+      POSTGRES_USER: baro
+      POSTGRES_PASSWORD: local-only
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U baro -d baro"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  storage:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: baro-local
+      MINIO_ROOT_PASSWORD: baro-local-development
+    ports: ["${S3_BIND_ADDRESS:-127.0.0.1}:9000:9000"]
+    volumes: [objects:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  storage-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      storage:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec", "mc alias set local http://storage:9000 baro-local baro-local-development; mc mb --ignore-existing local/baroieum; mc anonymous set none local/baroieum"]
+volumes:
+  db-data:
+  objects:

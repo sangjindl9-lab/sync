@@ -1,0 +1,12 @@
+import {config} from './config.js';
+import {poolFor} from './db.js';
+import {storage} from './storage.js';
+import {migrate} from './migrate.js';
+import {app,clean} from './app.js';
+const c=config(),pool=poolFor(c.DATABASE_URL),s=storage(c),http=app(c,pool,s);
+await migrate(pool);
+const loop=setInterval(()=>{void clean(pool,s).catch(()=>console.error('relay cleanup error'))},c.CLEANUP_INTERVAL_SECONDS*1000);
+await http.listen({host:c.HOST,port:c.PORT});
+console.log('Baro Sync relay listening');
+const exit=async()=>{clearInterval(loop);await http.close();s.close();await pool.end()};
+process.once('SIGTERM',()=>void exit());process.once('SIGINT',()=>void exit());

@@ -1,0 +1,188 @@
+name: 바로동기화 CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+  BUILD_API_ORIGIN: ${{ vars.BARO_CI_API_ORIGIN || 'https://baroieum.invalid' }}
+
+jobs:
+  server:
+    name: Backend, migrations, and integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      DATABASE_URL: postgresql://baro:local-only@127.0.0.1:5432/baro
+      TEST_DATABASE_URL: postgresql://baro:local-only@127.0.0.1:5432/baro
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_BUCKET: baroieum
+      S3_ACCESS_KEY: baro-local
+      S3_SECRET_KEY: baro-local-development
+      APP_SECRET: ci-test-secret-use-at-least-32-characters
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Validate the OpenAPI contract
+        run: npx --yes @redocly/cli@2.84.0 lint contract/openapi.yaml --extends=spec
+      - name: Check local service definition and start test dependencies
+        run: |
+          docker compose -f infra/compose.yaml config --quiet
+          docker compose -f infra/compose.yaml up -d --wait --wait-timeout 120 db storage
+          docker compose -f infra/compose.yaml run --rm storage-init
+      - name: Install exact NPM dependencies
+        working-directory: server
+        run: npm ci
+      - name: Apply database migrations
+        working-directory: server
+        run: npm run migrate
+      - name: Compile backend
+        working-directory: server
+        run: npm run build
+      - name: Execute backend tests using PostgreSQL and private object storage
+        working-directory: server
+        run: npm test
+      - name: Print dependency logs on failure
+        if: failure()
+        run: docker compose -f infra/compose.yaml logs --no-color
+      - name: Remove ephemeral dependencies and volumes
+        if: always()
+        run: docker compose -f infra/compose.yaml down -v --remove-orphans
+
+  flutter:
+    name: Flutter analysis and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test --reporter expanded
+
+  android:
+    name: Android debug APK (not a store build)
+    needs: flutter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug --dart-define="APP_BASE_URL=$BUILD_API_ORIGIN"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: baroieum-android-debug-${{ github.run_id }}
+          path: client/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    name: iOS/iPadOS simulator app (unsigned)
+    needs: flutter
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --simulator --debug --dart-define="APP_BASE_URL=$BUILD_API_ORIGIN"
+      - name: Package simulator app and verify the share extension exists
+        run: |
+          app=build/ios/iphonesimulator/Runner.app
+          test -d "$app"
+          test -n "$(find "$app/PlugIns" -maxdepth 1 -type d -name '*.appex' -print -quit)"
+          mkdir -p dist
+          ditto -c -k --keepParent "$app" dist/BaroIeum-iOS-Simulator.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: baroieum-ios-simulator-${{ github.run_id }}
+          path: client/dist/BaroIeum-iOS-Simulator.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows x64 installer (unsigned)
+    needs: flutter
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+        working-directory: client
+      - run: flutter build windows --release "--dart-define=APP_BASE_URL=$env:BUILD_API_ORIGIN"
+        working-directory: client
+      - name: Build installer with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (-not (Test-Path -LiteralPath $iscc)) { throw "Missing ISCC: $iscc" }
+          & $iscc client/packaging/windows/BaroIeum.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath 'client/dist/BaroIeum-Windows-Setup.exe')) {
+            throw "Expected installer was not generated"
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: baroieum-windows-x64-unsigned-${{ github.run_id }}
+          path: client/dist/BaroIeum-Windows-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
