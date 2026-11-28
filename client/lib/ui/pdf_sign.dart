@@ -231,14 +231,14 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
             const SizedBox(height: 4),
             Text(originalIntact ? '받은 원본은 그대로 남아 있습니다.' : '원본 파일을 확인하지 못했습니다.'),
             const SizedBox(height: 16),
-            if (senderActive)
+            if (senderActive && sender != null)
               FilledButton.icon(
                 onPressed: () {
                   Navigator.pop(sheet);
-                  _reply(app, sender!.id, outPath, name);
+                  _reply(app, sender.id, outPath, name);
                 },
                 icon: const Icon(Icons.reply),
-                label: Text('보낸 기기로 회신 (${sender!.label})'),
+                label: Text('보낸 기기로 회신 (${sender.label})'),
               )
             else ...[
               const NoticeCard(icon: Icons.link_off, message: '보낸 기기의 연결이 해제되어 그 기기로는 회신할 수 없습니다. 다른 기기로 보내거나 이 기기에 보관하세요.'),
