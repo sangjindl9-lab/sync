@@ -34,6 +34,7 @@ class ApiError implements Exception {
     'ITEM_EXPIRED' => '전송 파일의 서버 보관 기간이 지났습니다.',
     'HASH_MISMATCH' => '파일이 변경됐거나 전송 중 손상되었습니다.',
     'INVALID_LINK' => '올바른 http 또는 https 주소를 입력하세요.',
+    'PILOT_ENROLLMENT_REQUIRED' => '테스트 참가 코드가 필요한 서버입니다.',
     'SERVICE_UNCONFIGURED' => '중계 서버 주소가 설정되지 않았습니다.',
     'UPLOAD_INCOMPLETE' => '파일을 아직 모두 보내지 못했습니다. 다시 시도해 주세요.',
     'NETWORK' => '중계 서버에 연결하지 못했습니다. 네트워크를 확인하세요.',

@@ -79,13 +79,26 @@ paths:
               schema:
                 type: integer
                 minimum: 1
+        '403':
+          description: PILOT_ENROLLMENT_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security: *id001
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Identity'
+              allOf:
+              - $ref: '#/components/schemas/Identity'
+              - type: object
+                properties:
+                  enrollmentCode:
+                    type: string
+                    maxLength: 128
+                    description: Only when required by an isolated pilot relay.
   /v1/auth/challenge:
     post:
       operationId: createChallenge

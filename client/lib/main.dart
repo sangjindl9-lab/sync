@@ -52,7 +52,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
   bool loading = true, busy = false, syncing = false, foreground = true;
   bool autoSave = false, autoCopy = false, largeText = false;
   bool keepInTray = false, startOnLogin = false;
-  String? initError, syncError, folder, inboxCursor;
+  String? initError, syncError, shareError, folder, inboxCursor;
   final sessionStarted = DateTime.now().toUtc();
   String filter = '전체';
   int page = 0;
@@ -81,12 +81,19 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid || Platform.isIOS) {
+      sharedChannel.setMethodCallHandler((call) async {
+        if (call.method == 'sharesAvailable') unawaited(_sync());
+      });
+    }
     unawaited(_init());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (Platform.isAndroid || Platform.isIOS)
+      sharedChannel.setMethodCallHandler(null);
     timer?.cancel();
     api.http.close(force: true);
     super.dispose();
@@ -155,8 +162,19 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
     if (syncing || store == null || engine == null) return;
     syncing = true;
     try {
-      final pending = await engine!.readShares();
-      if (mounted) setState(() => shares = pending);
+      try {
+        final pending = await engine!.readShares();
+        if (mounted)
+          setState(() {
+            shares = pending;
+            shareError = null;
+          });
+      } on PlatformException {
+        if (mounted)
+          setState(
+            () => shareError = '공유 목록을 불러오지 못했습니다. 앱에서 직접 파일을 선택할 수 있습니다.',
+          );
+      }
       await _jobs();
       if (api.deviceId == null) return;
       final d = await api.request('GET', '/devices');
@@ -398,6 +416,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
     final label = await _entry('첫 기기로 시작', '기기 이름', initial: fallbackLabel);
     if (label == null || label.trim().isEmpty || !mounted) return;
     final formFactor = shape;
+    const pilotEnrollmentCode = String.fromEnvironment('PILOT_ENROLLMENT_CODE');
     await act(() async {
       final result = await api.request(
         'POST',
@@ -408,6 +427,8 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           'platform': platform,
           'formFactor': formFactor,
           'label': label.trim(),
+          if (pilotEnrollmentCode.isNotEmpty)
+            'enrollmentCode': pilotEnrollmentCode,
         },
       );
       await api.useDevice(result['deviceId'] as String);
@@ -1038,6 +1059,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
             onTap: () => setState(() => page = 1),
           ),
         ),
+        if (shareError != null) Text(shareError!),
         if (shares.isNotEmpty)
           Card(
             child: Padding(
@@ -1452,7 +1474,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           title: const Text('닫아도 트레이에서 실행'),
           value: keepInTray,
           onChanged: (v) => act(() async {
-            await windowsChannel.invokeMethod<void>('setKeepInTray', {
+            await windowsChannel.invokeMethod<bool>('setKeepInTray', {
               'enabled': v,
             });
             if (mounted) setState(() => keepInTray = v);
@@ -1462,7 +1484,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           title: const Text('Windows 로그인 시 시작'),
           value: startOnLogin,
           onChanged: (v) => act(() async {
-            await windowsChannel.invokeMethod<void>('setStartOnLogin', {
+            await windowsChannel.invokeMethod<bool>('setStartOnLogin', {
               'enabled': v,
             });
             if (mounted) setState(() => startOnLogin = v);

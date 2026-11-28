@@ -95,9 +95,17 @@ export function app(cfg:Config,pool:Pool,storage:Storage){
  });
  api.setNotFoundHandler((r,p)=>p.status(404).send({code:'NOT_FOUND',message:'항목을 찾을 수 없습니다.',requestId:r.id,retryable:false}));
  api.get('/health',async()=>{await pool.query('SELECT 1');return{ok:true}});
+ api.get('/',async (_req,reply)=>reply.type('text/html; charset=utf-8')
+  .header('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+  .header('X-Content-Type-Options','nosniff')
+  .send('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>바로동기화 중계 서버</title><main><h1>바로동기화</h1><p>사진, 파일, 링크를 내 다른 기기로 바로.</p><p>이 주소는 앱의 중계 서버입니다. 파일 전송은 바로동기화 앱에서 이루어집니다.</p><p><a href="/health">중계 서버 상태</a></p></main></html>'));
+
 
  api.post('/v1/groups',async r=>{
-  await gate(r,'groups',8);const b=identity.parse(r.body);
+  await gate(r,'groups',8);
+  const b=identity.extend({enrollmentCode:z.string().max(128).optional()}).parse(r.body);
+  if(cfg.PILOT_ENROLLMENT_CODE&&!safeEqual(hmac('enroll',cfg.PILOT_ENROLLMENT_CODE),hmac('enroll',b.enrollmentCode??'')))return fail(403,'PILOT_ENROLLMENT_REQUIRED','테스트 참가 코드가 필요한 서버입니다.');
+
   return tx(pool,async q=>{
    if(await one(q,'SELECT 1 FROM devices WHERE public_key=$1',[b.publicKey])) return fail(409,'DEVICE_ALREADY_EXISTS','이미 등록된 기기 키입니다.');
    const groupId=randomUUID(),deviceId=randomUUID();

@@ -13,7 +13,7 @@ test('config refuses missing or weak relay credentials',()=>{
  assert.throws(()=>config({DATABASE_URL:'postgres://localhost/db',APP_SECRET:'weak',S3_ENDPOINT:'http://localhost:9000',S3_BUCKET:'test',S3_ACCESS_KEY:'user',S3_SECRET_KEY:'long-local'}));
 });
 test('HTTP contract: signed pairing, isolated delivery, multipart resume, receipts, expiry', {skip:!process.env.TEST_DATABASE_URL,timeout:120000},async t=>{
- const c=config({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL,READY_TTL_SECONDS:'6',UPLOAD_TTL_SECONDS:'40'});
+ const c=config({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL,PILOT_ENROLLMENT_CODE:'synthetic-pilot-code-only',READY_TTL_SECONDS:'6',UPLOAD_TTL_SECONDS:'40'});
  const pool=poolFor(c.DATABASE_URL),s=storage(c),api=app(c,pool,s);
  const bootstrap=new S3Client({region:c.S3_REGION,endpoint:c.S3_ENDPOINT,forcePathStyle:true,credentials:{accessKeyId:c.S3_ACCESS_KEY,secretAccessKey:c.S3_SECRET_KEY}});
  t.after(async()=>{bootstrap.destroy();await api.close();s.close();await pool.end()});
@@ -38,7 +38,10 @@ test('HTTP contract: signed pairing, isolated delivery, multipart resume, receip
   return{...s,deviceId,challengeId:c.challengeId,signature};
  }
  const owner=identity('android','폰'), receiver=identity('windows','PC'), stranger=identity('ios','다른 그룹');
- const {data:oa}=await req('POST','/v1/groups',owner.body),{data:sa}=await req('POST','/v1/groups',stranger.body);
+ const denied=await req('POST','/v1/groups',owner.body,undefined,403);
+ assert.equal(denied.data.code,'PILOT_ENROLLMENT_REQUIRED');
+ const enrollmentCode='synthetic-pilot-code-only';
+ const {data:oa}=await req('POST','/v1/groups',{...owner.body,enrollmentCode}),{data:sa}=await req('POST','/v1/groups',{...stranger.body,enrollmentCode});
  const A=await login(oa.deviceId,owner),X=await login(sa.deviceId,stranger);
  await req('POST','/v1/auth/token',{deviceId:oa.deviceId,challengeId:A.challengeId,signature:A.signature},undefined,401);
  const {data:invite}=await req('POST','/v1/pairing/invites',{},A.accessToken);

@@ -5,6 +5,7 @@ export function config(env:NodeJS.ProcessEnv=process.env) {
     PORT:positive(8787), HOST:z.string().default('127.0.0.1'),
     DATABASE_URL:z.string().url(),
     APP_SECRET:z.string().min(32),
+    PILOT_ENROLLMENT_CODE:z.string().min(16).max(128).optional(),
     S3_ENDPOINT:z.string().url(),
     S3_PUBLIC_ENDPOINT:z.string().url().optional(),
     S3_REGION:z.string().default('us-east-1'),
