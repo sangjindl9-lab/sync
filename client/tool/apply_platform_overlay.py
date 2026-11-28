@@ -34,6 +34,26 @@ SHARE_FILTERS = """
             </intent-filter>
 """.format(name=APP_NAME)
 
+PLUGIN_SDK_KTS = """// 바로이음: 오래된 플러그인 모듈(compileSdk 33 등)을 최신 AndroidX 요구(34+)에 맞춘다.
+subprojects {
+    val bumpSdk: Project.() -> Unit = {
+        if (name != "app") extensions.findByName("android")?.withGroovyBuilder { setProperty("compileSdk", 36) }
+    }
+    if (state.executed) bumpSdk() else afterEvaluate { bumpSdk() }
+}
+
+"""
+
+PLUGIN_SDK_GROOVY = """// 바로이음: 오래된 플러그인 모듈(compileSdk 33 등)을 최신 AndroidX 요구(34+)에 맞춘다.
+subprojects {
+    def bumpSdk = { p ->
+        def ext = p.extensions.findByName("android")
+        if (ext != null && p.name != "app") ext.compileSdk = 36
+    }
+    if (state.executed) bumpSdk(project) else afterEvaluate { bumpSdk(project) }
+}
+
+"""
 
 def android() -> None:
     base = ROOT / "android"
@@ -71,6 +91,12 @@ def android() -> None:
             # 보안 저장소(EncryptedSharedPreferences)에 필요한 최소 버전
             g = g.replace("flutter.minSdkVersion", "23")
             gradle.write_text(g, encoding="utf-8")
+    for root, snippet in ((base / "build.gradle.kts", PLUGIN_SDK_KTS), (base / "build.gradle", PLUGIN_SDK_GROOVY)):
+        if root.exists():
+            r = root.read_text(encoding="utf-8")
+            if "바로이음: 오래된 플러그인" not in r:
+                # :app 평가를 앞당기는 evaluationDependsOn 보다 먼저 등록되도록 맨 앞에 둔다.
+                root.write_text(snippet + r, encoding="utf-8")
     print("android 설정 적용")
 
 
@@ -100,13 +126,22 @@ def ios() -> None:
             continue
         entry = f"\t<key>{key}</key>\n\t<string>{value}</string>\n" if value else f"\t<key>{key}</key>\n\t<false/>\n"
         p = p.replace("</dict>\n</plist>", entry + "</dict>\n</plist>")
+    pbx = base / "Runner.xcodeproj/project.pbxproj"
+    if pbx.exists():
+        x = pbx.read_text(encoding="utf-8")
+        pbx.write_text(re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 15.5;", x), encoding="utf-8")
     p = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{APP_NAME}\g<2>", p)
     plist.write_text(p, encoding="utf-8")
 
     podfile = base / "Podfile"
+    if not podfile.exists():
+        shutil.copyfile(OVERLAY / "ios/Podfile", podfile)
     if podfile.exists():
         pod = podfile.read_text(encoding="utf-8")
-        pod = re.sub(r"^#\s*platform :ios, '[^']*'", "platform :ios, '14.0'", pod, flags=re.M)
+        # mobile_scanner 6 이상은 iOS 15.5 이상이 필요하다.
+        pod = re.sub(r"^#?\s*platform :ios, '[^']*'", "platform :ios, '15.5'", pod, flags=re.M)
+        if "platform :ios" not in pod:
+            pod = "platform :ios, '15.5'\n" + pod
         podfile.write_text(pod, encoding="utf-8")
     print("ios 설정 적용 (Share Extension 타깃은 macOS에서 add_share_extension.rb 로 추가)")
 

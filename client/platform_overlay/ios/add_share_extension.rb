@@ -13,7 +13,7 @@ if project.targets.any? { |t| t.name == 'ShareExtension' }
 end
 
 bundle_id = runner.build_configurations.first.build_settings['PRODUCT_BUNDLE_IDENTIFIER']
-deployment = '14.0'
+deployment = '15.5'
 
 ext = project.new_target(:app_extension, 'ShareExtension', :ios, deployment)
 ext.product_reference.name = 'ShareExtension.appex'
