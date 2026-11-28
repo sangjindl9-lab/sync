@@ -52,7 +52,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
   bool loading = true, busy = false, syncing = false, foreground = true;
   bool autoSave = false, autoCopy = false, largeText = false;
   bool keepInTray = false, startOnLogin = false;
-  String? initError, syncError, folder;
+  String? initError, syncError, folder, inboxCursor;
   final sessionStarted = DateTime.now().toUtc();
   String filter = '전체';
   int page = 0;
@@ -161,27 +161,37 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
       if (api.deviceId == null) return;
       final d = await api.request('GET', '/devices');
       final requests = await api.request('GET', '/pairing/requests');
-      final items = <Json>[];
-      String? cursor;
-      final seen = <String>{};
+      String? cursor = inboxCursor;
+      final index = {
+        if (cursor != null)
+          for (final item in inbox) item['id'] as String: item,
+      };
       for (var n = 0; n < 20; n++) {
         final reply = await api.request(
           'GET',
           '/inbox${cursor == null ? '' : '?cursor=${Uri.encodeQueryComponent(cursor)}'}',
         );
         for (final item in jsonRows(reply['items'])) {
-          final id = item['id'] as String;
-          if (seen.add(id)) items.add(item);
+          index[item['id'] as String] = item;
         }
-        final next = reply['cursor'] as String?;
-        if (next == null || next == cursor || reply['hasMore'] != true) break;
+        final next = reply['cursor']?.toString();
+        if (next == null || next == cursor) break;
         cursor = next;
+        if (reply['hasMore'] != true) break;
       }
+      final items = index.values.toList()
+        ..sort(
+          (a, b) => (b['createdAt'] as String? ?? '').compareTo(
+            a['createdAt'] as String? ?? '',
+          ),
+        );
+      if (items.length > 500) items.removeRange(500, items.length);
       if (!mounted) return;
       setState(() {
         devices = jsonRows(d['devices']);
         pairing = jsonRows(requests['requests']);
         inbox = items;
+        inboxCursor = cursor;
         syncError = null;
         if (focused case final Json selected) {
           final match = items.where((i) => i['id'] == selected['id']);
@@ -265,7 +275,10 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           !saveErrors.containsKey(id)) {
         try {
           final target = _resolveFolder(item);
-          if (target != null) await engine!.save(item, target);
+          if (target != null) {
+            await engine!.save(item, target);
+            item['receiptStatus'] = 'SAVED';
+          }
         } catch (e) {
           saveErrors[id] = errorLabel(e);
         }
@@ -583,7 +596,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
       }
     }
     if (!mounted) return;
-    final selected = recipient;
+    final Json selected = recipient!;
     final result = await showDialog<_Draft>(
       context: context,
       builder: (_) => _Compose(recipient: selected, initial: initial ?? []),
@@ -726,6 +739,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
         if (dest == null) return;
         saveErrors.remove(id);
         final out = await engine!.save(item, dest);
+        if (mounted) setState(() => item['receiptStatus'] = 'SAVED');
         _toast('${p.basename(out.path)} 저장됨');
       } catch (e) {
         saveErrors[id] = errorLabel(e);
@@ -764,12 +778,17 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
         '/items/${item['id']}/receipt',
         data: {'status': action},
       );
+      if (mounted) setState(() => item['receiptStatus'] = action);
     } catch (_) {
       /* successful local action remains successful if receipt is offline */
     }
   }
 
   Future<void> _openPdf(Json item) async {
+    if ((item['sizeBytes'] as num? ?? 0) > 32 * 1024 * 1024) {
+      _toast('32MB를 넘는 PDF는 기기에 먼저 저장해 주세요.');
+      return;
+    }
     File? file;
     await act(() async {
       final dir = await Directory(
@@ -1245,6 +1264,14 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
         ],
         if (kind == 'FILE' && ready) ...[
           Text('${item['sizeBytes'] ?? '–'} 바이트'),
+          if (item['mediaType'] == 'application/pdf' ||
+              (item['name']?.toString().toLowerCase().endsWith('.pdf') ??
+                  false))
+            OutlinedButton.icon(
+              onPressed: () => _openPdf(item),
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('PDF 열기 · 서명 추가'),
+            ),
           FilledButton.icon(
             onPressed: () => _manualSave(item),
             icon: const Icon(Icons.save_alt),

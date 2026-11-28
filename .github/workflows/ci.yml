@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.35.7'
+  FLUTTER_VERSION: '3.44.0'
   BUILD_API_ORIGIN: ${{ vars.BARO_CI_API_ORIGIN || 'https://baroieum.invalid' }}
 
 jobs:
@@ -151,7 +151,7 @@ jobs:
   windows:
     name: Windows x64 installer (unsigned)
     needs: flutter
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -164,6 +164,15 @@ jobs:
           cache: true
       - run: flutter pub get
         working-directory: client
+      - name: Run native Windows save and collision smoke tests
+        shell: pwsh
+        run: |
+          cmake -S client/windows/tests -B client/build/windows-native-test -G 'Visual Studio 17 2022' -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build client/build/windows-native-test --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir client/build/windows-native-test -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: flutter build windows --release "--dart-define=APP_BASE_URL=$env:BUILD_API_ORIGIN"
         working-directory: client
       - name: Build installer with Inno Setup

@@ -8,7 +8,7 @@ is created by checking in these files.
 ## Android
 
 Android 7.0+/API 24, compile/target API 36, NDK 27.0.12077973. Install Flutter
-3.35.7, Java 17, and Android SDK. Build from `client/`:
+3.44.0, Java 17, and Android SDK. Build from `client/`:
 
 ```sh
 flutter pub get
@@ -52,7 +52,7 @@ credentials, or fetch links. The user reopens the app to select a recipient.
 ## Windows
 
 Windows 10/11 x64, Visual Studio Desktop development with C++ (including ATL
-for secure storage), Flutter 3.35.7, and Inno Setup 6.5+. On Windows from repo root:
+for secure storage), Flutter 3.44.0, and Inno Setup 6.5+. On Windows from repo root:
 
 ```powershell
 cd client

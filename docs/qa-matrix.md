@@ -51,3 +51,5 @@
 Linux에서 TypeScript 프로덕션 빌드와 OpenAPI 린트 성공. 별도 PostgreSQL 17 인스턴스와 로컬 Moto S3 에뮬레이터를 사용한 `server/test/api.test.ts` 2건 통과. 실제 API 경계: Ed25519 일회성 인증, 다른 그룹 승인·수신 차단, 초대 재사용 거부, 같은 전송 ID 멱등 처리, 8MiB 단위 2파트 이어 올리기, 한글 파일명, 원본 SHA-256, 수신 확인 중복 방지, 토큰 회전·해제, 만료 후 접근 거부를 자동 검증함. 이 결과는 실기기, 실제 클라우드 S3 또는 대상 운영 환경 검증이 아님. CI 별도 PostgreSQL+MinIO 경로는 GitHub Actions에서 확인.
 
 첫 GitHub 검수(46147500575)는 저장소 컨테이너 이미지 접근 오류와 Flutter/Dart 의존성 충돌로 플랫폼 빌드 전 실패. 직접 MinIO 실행도 클라우드 로컬 환경의 네트워크 인터페이스 열거 제한으로 시작하지 못함. 후속 CI는 공식 릴리스 다운로드와 체크섬을 사용하는 개발 전용 이미지를 준비하며, 본 로컬 API 테스트는 S3 에뮬레이터를 사용함.
+
+후속 GitHub 검수 [46147866751](https://github.com/sangjindl9-lab/apk/actions/runs/46147866751): OpenAPI, PostgreSQL 마이그레이션, 실제 MinIO 멀티파트 및 Backend API 통합 테스트 2건 통과. Flutter 패키지 해석 성공. 이 실행의 Flutter 분석은 nullable 경로/미사용 코드로 실패해 산출물 빌드 단계는 실행되지 않았다.

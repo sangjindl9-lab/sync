@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import type {Config} from './config.js';
 export function storage(c:Config){
  const credentials={accessKeyId:c.S3_ACCESS_KEY,secretAccessKey:c.S3_SECRET_KEY};
- const common={credentials,region:c.S3_REGION,forcePathStyle:true,requestChecksumCalculation:'WHEN_REQUIRED' as const,responseChecksumValidation:'WHEN_REQUIRED' as const};
+ const common={credentials,region:c.S3_REGION,forcePathStyle:c.S3_FORCE_PATH_STYLE,requestChecksumCalculation:'WHEN_REQUIRED' as const,responseChecksumValidation:'WHEN_REQUIRED' as const};
  const internal=new S3Client({...common,endpoint:c.S3_ENDPOINT});
  const publicClient=new S3Client({...common,endpoint:c.S3_PUBLIC_ENDPOINT??c.S3_ENDPOINT});
  const key=(key:string)=>({Bucket:c.S3_BUCKET,Key:key});

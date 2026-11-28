@@ -1,5 +1,6 @@
 import 'package:baroieum/main.dart';
 import 'package:baroieum/transfer_rules.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -34,5 +35,6 @@ void main() {
     // Plugin-free test host cannot initialize native secure storage.
     expect(find.text('바로동기화'), findsOneWidget);
     expect(find.text('기기에 저장됨'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

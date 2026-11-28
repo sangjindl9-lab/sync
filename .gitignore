@@ -17,3 +17,6 @@ client/android/local.properties
 *.ipa
 *.zip
 coverage/
+/client/windows/flutter/generated_plugin_registrant.cc
+/client/windows/flutter/generated_plugin_registrant.h
+/client/windows/flutter/generated_plugins.cmake
