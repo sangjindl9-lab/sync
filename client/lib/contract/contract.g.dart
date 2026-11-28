@@ -2,16 +2,16 @@
 // `npm run gen:contract` (server/) 를 실행한다.
 // ignore_for_file: constant_identifier_names
 
-enum Platform {
+enum DevicePlatform {
   android('android'),
   ios('ios'),
   ipados('ipados'),
   windows('windows');
 
-  const Platform(this.wire);
+  const DevicePlatform(this.wire);
   final String wire;
 
-  static Platform? tryParse(String? value) {
+  static DevicePlatform? tryParse(String? value) {
     for (final v in values) {
       if (v.wire == value) return v;
     }

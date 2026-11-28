@@ -19,3 +19,4 @@ key.properties
 *.pfx
 google-services.json
 GoogleService-Info.plist
+!docs/evidence/*.log
