@@ -196,8 +196,9 @@ jobs:
           mkdir out
           cp "$(find dist -name app-release.apk | head -1)" out/BaroIeum.apk
           cp "$(find dist -name 'BaroIeum-Setup.exe' | head -1)" out/BaroIeum-Setup.exe
+          cp "$(find dist -name app-release.aab | head -1)" out/BaroIeum-unsigned-store.aab
           ls -la out
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest out/BaroIeum.apk out/BaroIeum-Setup.exe \
+          gh release create latest out/BaroIeum.apk out/BaroIeum-Setup.exe out/BaroIeum-unsigned-store.aab \
             --target "$GITHUB_SHA" --title "바로이음 최신 빌드" --prerelease \
             --notes "커밋 ${GITHUB_SHA::7} 빌드. Android는 BaroIeum.apk, Windows는 BaroIeum-Setup.exe 를 받으세요. (테스트용 서명 — 스토어 배포용 아님)"
