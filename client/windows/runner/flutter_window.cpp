@@ -55,6 +55,18 @@ bool FlutterWindow::OnCreate() {
         auto path = baroieum::DefaultReceiveFolder();
         if (path.empty()) reply->Error("FOLDER_ACCESS_DENIED", "Desktop folder is unavailable.");
         else reply->Success(flutter::EncodableValue(path));
+      } else if (method == "validateReceiveFolder") {
+        const auto* folder = Arg(call.arguments(), "folderPath");
+        const auto* path = folder ? std::get_if<std::string>(folder) : nullptr;
+        const auto* create = Arg(call.arguments(), "createIfMissing");
+        const auto* create_if_missing = create ? std::get_if<bool>(create) : nullptr;
+        if (!path) {
+          reply->Error("FOLDER_ACCESS_DENIED", "Explicit local folder is required.");
+          return;
+        }
+        const auto result = baroieum::ValidateReceiveFolder(*path, create_if_missing && *create_if_missing);
+        if (!result.error.empty()) reply->Error(result.error, "Receive folder is unavailable.");
+        else reply->Success(flutter::EncodableValue(result.path));
       } else if (method == "commitVerifiedFile") {
         const auto* src = Arg(call.arguments(), "temporaryPath");
         const auto* dst = Arg(call.arguments(), "finalPath");

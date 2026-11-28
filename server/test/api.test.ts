@@ -19,9 +19,13 @@ test('HTTP contract: signed pairing, isolated delivery, multipart resume, receip
  t.after(async()=>{bootstrap.destroy();await api.close();s.close();await pool.end()});
  try{await bootstrap.send(new CreateBucketCommand({Bucket:c.S3_BUCKET}))}catch(e){if(!['BucketAlreadyOwnedByYou','BucketAlreadyExists'].includes((e as Error).name))throw e;}
  await migrate(pool);await migrate(pool);
+ const address=await api.listen({host:'127.0.0.1',port:0});
  async function req(method:'GET'|'POST'|'PUT'|'DELETE',url:string,payload?:Record<string,unknown>,token?:string,status=200){
-  const r=await api.inject({method,url,payload,headers:token?{authorization:'Bearer '+token}:{}});
-  assert.equal(r.statusCode,status,`${method} ${url}: ${r.body}`);return {data:r.json(),headers:r.headers};
+  const headers=new Headers();
+  if(token)headers.set('authorization','Bearer '+token);
+  if(payload)headers.set('content-type','application/json');
+  const r=await fetch(address+url,{method,headers,body:payload?JSON.stringify(payload):undefined});
+  const body=await r.text();assert.equal(r.status,status,`${method} ${url}: ${body}`);return {data:JSON.parse(body),headers:r.headers};
  }
  const identity=(platform:'android'|'ios'|'windows',label:string)=>{
   const {publicKey,privateKey}=generateKeyPairSync('ed25519');

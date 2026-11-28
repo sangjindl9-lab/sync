@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <filesystem>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -17,7 +18,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  flutter::DartProject project(L"data");
+  // HKCU Run may launch us with a system working directory. Resolve Flutter
+  // data alongside the installed executable rather than trusting the cwd.
+  std::wstring executable_path(32768, L'\0');
+  const DWORD length = GetModuleFileNameW(nullptr, executable_path.data(),
+                                         static_cast<DWORD>(executable_path.size()));
+  if (!length || length >= executable_path.size()) {
+    ::CoUninitialize();
+    return EXIT_FAILURE;
+  }
+  executable_path.resize(length);
+  const auto data_path =
+      std::filesystem::path(executable_path).parent_path() / L"data";
+  flutter::DartProject project(data_path.native());
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();

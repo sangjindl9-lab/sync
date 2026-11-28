@@ -19,6 +19,15 @@ Json jsonMap(Object? x) => Map<String, dynamic>.from(x as Map);
 List<Json> jsonRows(Object? x) =>
     (x as List? ?? const []).map(jsonMap).toList();
 
+Future<void> validateWindowsFolder(String folder, {bool create = false}) async {
+  if (Platform.isWindows) {
+    await windowsChannel.invokeMethod<String>('validateReceiveFolder', {
+      'folderPath': folder,
+      'createIfMissing': create,
+    });
+  }
+}
+
 class ClientStore {
   ClientStore(this.db, this.root);
   final Database db;
@@ -155,7 +164,7 @@ String errorLabel(Object error) {
   }
   if (error is PlatformException) {
     return switch (error.code) {
-      'DESTINATION_EXISTS' => '이미 같은 이름의 파일이 있습니다. 다시 시도해 주세요.',
+      'FILE_EXISTS' => '이미 같은 이름의 파일이 있습니다. 다시 시도해 주세요.',
       'DISK_FULL' => '디스크 공간이 부족합니다.',
       _ => '선택한 폴더에 저장하지 못했습니다. 폴더 권한을 확인하거나 다른 폴더를 선택해 주세요.',
     };
@@ -276,10 +285,10 @@ class TransferEngine {
           }
           final length = await file.length();
           sum += length;
-          if (length > maxFileBytes || sum > maxBatchBytes)
+          if (length == 0 || length > maxFileBytes || sum > maxBatchBytes)
             throw const TransferError(
               'FILE_SIZE',
-              '파일당 1GB, 한 번에 최대 2GB까지 보낼 수 있습니다.',
+              '빈 파일은 보낼 수 없습니다. 파일당 1GB, 한 번에 최대 2GB까지 보낼 수 있습니다.',
             );
           item.addAll({
             'path': file.path,
@@ -518,6 +527,14 @@ class TransferEngine {
     final progressKey = '$jobId/$id';
     final start = await api.request('POST', '/items/$id/upload');
     if (start['state'] == 'READY') return;
+    if (start['state'] == 'VERIFYING') {
+      await api.request(
+        'POST',
+        '/items/$id/upload/complete',
+        data: {'parts': []},
+      );
+      return;
+    }
     final size = (start['partSize'] as num?)?.toInt() ?? 8 * 1024 * 1024;
     if (size <= 0) throw const ApiError(0, 'INVALID_PART_SIZE', '', false);
     final parts = <int, String>{
@@ -622,6 +639,7 @@ class TransferEngine {
           return file;
         }
       }
+      await validateWindowsFolder(folder);
       final root = Directory(folder);
       if (await FileSystemEntity.type(root.path, followLinks: false) !=
           FileSystemEntityType.directory) {
@@ -765,7 +783,7 @@ class TransferEngine {
             }
           }
         } on PlatformException catch (e) {
-          if (e.code == 'DESTINATION_EXISTS') continue;
+          if (e.code == 'FILE_EXISTS') continue;
           rethrow;
         } catch (_) {
           if (await FileSystemEntity.type(output.path, followLinks: false) !=

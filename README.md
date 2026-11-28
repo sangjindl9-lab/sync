@@ -4,10 +4,10 @@
 
 ## 로컬에서 실제로 실행하기
 
-필요: Node.js 22+, Docker Compose v2, Flutter 3.35 계열과 대상 플랫폼 빌드 도구.
+필요: Node.js 22+, Docker Compose v2 (로컬 객체 저장소 이미지는 Linux x86_64용), Flutter 3.35 계열과 대상 플랫폼 빌드 도구.
 
 ```sh
-docker compose -f infra/compose.yaml up -d --wait db storage
+docker compose -f infra/compose.yaml up -d --build --wait db storage
 docker compose -f infra/compose.yaml run --rm storage-init
 cd server
 npm ci

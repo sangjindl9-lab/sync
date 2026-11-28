@@ -191,7 +191,9 @@ class RelayApi {
         request.write(jsonEncode(data));
       }
       final response = await request.close().timeout(
-        const Duration(seconds: 30),
+        route.endsWith('/upload/complete')
+            ? const Duration(minutes: 6)
+            : const Duration(seconds: 30),
       );
       final body = await utf8.decoder
           .bind(response)

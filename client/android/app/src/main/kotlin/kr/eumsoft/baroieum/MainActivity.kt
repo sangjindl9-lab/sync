@@ -60,8 +60,10 @@ class MainActivity : FlutterActivity() {
                         val ids = call.argument<List<*>>("ids").orEmpty().filterIsInstance<String>()
                         var ok = true
                         for (id in ids) if (idFormat.matches(id)) {
+                            val payload = File(dir, "$id.payload")
                             val index = File(dir, "$id.json")
-                            if (index.exists() && !index.delete()) ok = false
+                            if (payload.exists() && !payload.delete()) ok = false
+                            else if (index.exists() && !index.delete()) ok = false
                         }
                         runOnUiThread {
                             if (ok) result.success(null)

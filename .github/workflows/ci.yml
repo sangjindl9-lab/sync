@@ -44,7 +44,7 @@ jobs:
       - name: Check local service definition and start test dependencies
         run: |
           docker compose -f infra/compose.yaml config --quiet
-          docker compose -f infra/compose.yaml up -d --wait --wait-timeout 120 db storage
+          docker compose -f infra/compose.yaml up -d --build --wait --wait-timeout 120 db storage
           docker compose -f infra/compose.yaml run --rm storage-init
       - name: Install exact NPM dependencies
         working-directory: server

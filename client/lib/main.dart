@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:dart_pdf_editor/dart_pdf_editor.dart'
-    show DartPdfEditorLocalizations;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,10 +29,7 @@ class BaroApp extends StatelessWidget {
     title: '바로동기화',
     locale: const Locale('ko'),
     supportedLocales: const [Locale('ko'), Locale('en')],
-    localizationsDelegates: const [
-      DartPdfEditorLocalizations.delegate,
-      ...GlobalMaterialLocalizations.delegates,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff006c61)),
       useMaterial3: true,
@@ -58,6 +53,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
   bool autoSave = false, autoCopy = false, largeText = false;
   bool keepInTray = false, startOnLogin = false;
   String? initError, syncError, folder;
+  final sessionStarted = DateTime.now().toUtc();
   String filter = '전체';
   int page = 0;
   List<Json> devices = [],
@@ -99,7 +95,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (foreground) unawaited(_sync());
+    if (foreground || (Platform.isWindows && keepInTray)) unawaited(_sync());
   }
 
   Future<void> _init() async {
@@ -135,7 +131,8 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
       );
       timer?.cancel();
       timer = Timer.periodic(const Duration(seconds: 8), (_) {
-        if (foreground) unawaited(_sync());
+        if (foreground || (Platform.isWindows && keepInTray))
+          unawaited(_sync());
       });
     } catch (e) {
       initError = errorLabel(e);
@@ -177,8 +174,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           if (seen.add(id)) items.add(item);
         }
         final next = reply['cursor'] as String?;
-        if (next == null || next == cursor || jsonRows(reply['items']).isEmpty)
-          break;
+        if (next == null || next == cursor || reply['hasMore'] != true) break;
         cursor = next;
       }
       if (!mounted) return;
@@ -226,6 +222,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           for (final item in jsonRows(status['items']))
             {...?(cached[item['id']]), ...item},
         ];
+        await store!.updateJob(job);
       }
       if (mounted) setState(() {});
     } catch (_) {
@@ -245,7 +242,10 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
           item['createdAt']?.toString() ?? '',
         );
         final since = DateTime.tryParse(watermark);
-        if (timestamp == null || since == null || !timestamp.isAfter(since))
+        if (timestamp == null ||
+            since == null ||
+            !timestamp.isAfter(since) ||
+            !timestamp.isAfter(sessionStarted))
           continue;
         if (await store!.journal('clipboard:$id') == null) {
           await store!.mark('clipboard:$id', {'state': 'ATTEMPTED'});
@@ -253,6 +253,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
             await Clipboard.setData(
               ClipboardData(text: item['text'] as String),
             );
+            await _recordAction(item, 'COPIED');
           } catch (_) {
             saveErrors[id] = '자동 복사하지 못했습니다. 복사 버튼을 사용해 주세요.';
           }
@@ -606,6 +607,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
       dialogTitle: '받은 파일을 저장할 폴더 선택',
     );
     if (chosen != null) {
+      await validateWindowsFolder(chosen);
       await store!.set('receiveFolder', chosen);
       if (mounted) setState(() => folder = chosen);
     }
@@ -636,7 +638,7 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
         ),
       );
       if (okay == true && candidate != null) {
-        await Directory(candidate).create(recursive: true);
+        await validateWindowsFolder(candidate, create: true);
         await store!.set('receiveFolder', candidate);
         folder = candidate;
       } else {
@@ -665,6 +667,8 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
       dialogTitle: '이 바로가기의 받은 파일 폴더',
     );
     if (target == null || !mounted) return;
+    await validateWindowsFolder(target);
+    if (!mounted) return;
     final type = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
@@ -1176,13 +1180,17 @@ class _DeviceHomeState extends State<DeviceHome> with WidgetsBindingObserver {
     'TEXT' => '받은 텍스트',
     _ => item['name']?.toString() ?? '받은 파일',
   };
-  String _inState(Json item) => item['receiptStatus'] == 'SAVED'
-      ? '기기에 저장됨'
-      : item['state'] == 'EXPIRED'
-      ? '만료됨'
-      : item['state'] == 'READY'
-      ? '받을 수 있음'
-      : (item['state']?.toString() ?? '대기 중');
+  String _inState(Json item) => switch (item['receiptStatus']) {
+    'SAVED' => '기기에 저장됨',
+    'OPENED' => '브라우저에서 열었음',
+    'COPIED' => '복사함',
+    _ =>
+      item['state'] == 'EXPIRED'
+          ? '만료됨'
+          : item['state'] == 'READY'
+          ? '받을 수 있음'
+          : '대기 중',
+  };
   Widget _detail(Json item) {
     final id = item['id'].toString(), kind = item['kind'];
     final sender = devices.where((d) => d['id'] == item['senderId']);

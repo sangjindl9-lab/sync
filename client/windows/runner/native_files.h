@@ -9,6 +9,8 @@ struct CommitResult {
   std::string path;
   std::string error;
 };
+CommitResult ValidateReceiveFolder(const std::string& folder_path,
+                                   bool create_if_missing);
 CommitResult CommitVerifiedFile(const std::string& temporary_path,
                                 const std::string& final_path);
 bool ReadKeepInTray();

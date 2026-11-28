@@ -63,27 +63,19 @@ class _PdfWorkbenchState extends State<PdfWorkbench> {
   Future<void> _save(Uint8List bytes) async {
     if (saving || locked) return;
     setState(() => saving = true);
-    PdfEditingController? copy;
     File? partial;
     try {
-      copy = PdfEditingController(bytes);
-      final pages = copy.document.pageCount;
-      // This only changes the derivative's annotations. The verified source file is never opened for writing.
-      copy.flattenAllAnnotations();
-      if (pages != copy.document.pageCount ||
-          pages != controller!.document.pageCount) {
-        throw const TransferError(
-          'PDF_PAGE_COUNT',
-          '문서 페이지 수가 달라져 저장하지 않았습니다.',
-        );
-      }
+      final rendered = flattenSignedPdfCopy(
+        bytes,
+        expectedPages: controller!.document.pageCount,
+      );
       final base = await Directory(
         p.join(widget.workDir.path, 'pdf-signed'),
       ).create(recursive: true);
       final path = p.join(base.path, '${newId()}.pdf');
       partial = File('$path.part');
       await partial.create(exclusive: true);
-      await partial.writeAsBytes(copy.bytes, flush: true);
+      await partial.writeAsBytes(rendered, flush: true);
       final result = await partial.rename(path);
       partial = null;
       if (mounted) Navigator.pop(context, result);
@@ -100,7 +92,6 @@ class _PdfWorkbenchState extends State<PdfWorkbench> {
           /* no published partial */
         }
       }
-      copy?.dispose();
       if (mounted) setState(() => saving = false);
     }
   }
@@ -167,7 +158,6 @@ class _PdfWorkbenchState extends State<PdfWorkbench> {
                   author: false,
                   reflowView: false,
                   bookmarks: false,
-                  annotationLibrary: false,
                   colorProcessing: false,
                   flatten: false,
                   tools: {
@@ -177,8 +167,15 @@ class _PdfWorkbenchState extends State<PdfWorkbench> {
                     PdfEditTool.eraser,
                   },
                 ),
-                saveButtonLabel: '서명본 사본 저장',
-                onSave: (data) => unawaited(_save(data)),
+                showSaveButton: false,
+                toolbarBuilder: (context, editing, viewer) => _KoreanPdfTools(
+                  editing: editing,
+                  saving: saving,
+                  save: () {
+                    editing.finishInk();
+                    if (editing.canUndo) unawaited(_save(editing.bytes));
+                  },
+                ),
               ),
             ),
           ],
@@ -188,11 +185,96 @@ class _PdfWorkbenchState extends State<PdfWorkbench> {
   );
 }
 
+class _KoreanPdfTools extends StatelessWidget {
+  const _KoreanPdfTools({
+    required this.editing,
+    required this.saving,
+    required this.save,
+  });
+  final PdfEditingController editing;
+  final bool saving;
+  final VoidCallback save;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: editing,
+    builder: (context, _) => Material(
+      elevation: 2,
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          children: [
+            TextButton(
+              onPressed: () => editing.tool = PdfEditTool.select,
+              child: const Text('선택·이동'),
+            ),
+            TextButton(
+              onPressed: () => editing.tool = PdfEditTool.ink,
+              child: const Text('펜'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final signature = await showPdfSignatureDialog(context);
+                if (!context.mounted || signature == null) return;
+                editing.preferences.signature = signature;
+                editing.color = Color(0xff000000 | signature.color);
+                editing.tool = PdfEditTool.signature;
+              },
+              child: const Text('서명 그리기'),
+            ),
+            TextButton(
+              onPressed: () => editing.tool = PdfEditTool.eraser,
+              child: const Text('지우기'),
+            ),
+            TextButton(
+              onPressed: editing.canUndo ? editing.undo : null,
+              child: const Text('되돌리기'),
+            ),
+            FilledButton.icon(
+              onPressed: !saving && (editing.canUndo || editing.hasPendingInk)
+                  ? save
+                  : null,
+              icon: const Icon(Icons.save_alt),
+              label: const Text('서명본 사본 저장'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Uint8List flattenSignedPdfCopy(Uint8List bytes, {required int expectedPages}) {
+  final scratch = PdfEditingController(Uint8List.fromList(bytes));
+  try {
+    if (scratch.document.cos.trailer['Encrypt'] != null ||
+        scratch.document.catalog['Perms'] != null) {
+      throw const TransferError(
+        'PDF_LOCKED',
+        '암호화 또는 편집 제한이 적용된 PDF는 저장할 수 없습니다.',
+      );
+    }
+    if (scratch.document.pageCount != expectedPages) {
+      throw const TransferError('PDF_PAGE_COUNT', '문서 페이지 수가 달라져 저장하지 않았습니다.');
+    }
+    scratch.flattenAllAnnotations();
+    if (scratch.document.pageCount != expectedPages) {
+      throw const TransferError('PDF_PAGE_COUNT', '문서 페이지 수가 달라져 저장하지 않았습니다.');
+    }
+    return Uint8List.fromList(scratch.bytes);
+  } finally {
+    scratch.dispose();
+  }
+}
+
 Future<File> exportPdfCopy(File source, String folder, String basename) async {
   if (await FileSystemEntity.type(folder, followLinks: false) !=
       FileSystemEntityType.directory) {
     throw const TransferError('FOLDER_ACCESS_DENIED', '저장 폴더에 접근할 수 없습니다.');
   }
+  await validateWindowsFolder(folder);
   final temporary = File(p.join(folder, '.barosync-${newId()}.part'));
   await temporary.create(exclusive: true);
   try {
@@ -210,7 +292,7 @@ Future<File> exportPdfCopy(File source, String folder, String basename) async {
           });
           return dest;
         } on PlatformException catch (e) {
-          if (e.code == 'DESTINATION_EXISTS') continue;
+          if (e.code == 'FILE_EXISTS') continue;
           rethrow;
         }
       }

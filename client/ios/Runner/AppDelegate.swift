@@ -26,7 +26,7 @@ import UIKit
             }
             let dir = container.appendingPathComponent("IncomingShares", isDirectory: true)
             if call.method == "takeSharedItems" {
-              let entries = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey])) ?? []
+              let entries = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
               let values = entries.filter { $0.pathExtension == "json" && self.isShareId($0.deletingPathExtension().lastPathComponent) }.compactMap { item -> [String: String]? in
                 guard let data = try? Data(contentsOf: item),
                       let dictionary = try? JSONDecoder().decode([String: String].self, from: data) else { return nil }
@@ -41,7 +41,9 @@ import UIKit
             } else {
               let arguments = call.arguments as? [String: Any]
               for id in (arguments?["ids"] as? [String] ?? []) where self.isShareId(id) {
+                let payload = dir.appendingPathComponent(id + ".payload")
                 let index = dir.appendingPathComponent(id + ".json")
+                if FileManager.default.fileExists(atPath: payload.path) { try FileManager.default.removeItem(at: payload) }
                 if FileManager.default.fileExists(atPath: index.path) { try FileManager.default.removeItem(at: index) }
               }
               DispatchQueue.main.async { result(nil) }

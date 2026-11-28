@@ -105,6 +105,30 @@ const char* ErrorCode(DWORD error) {
     return "DISK_FULL";
   return "FOLDER_ACCESS_DENIED";
 }
+
+const char* PinFolder(const fs::path& folder,
+                      std::vector<FileHandle>& ancestors) {
+  fs::path running = folder.root_path();
+  const UINT drive = GetDriveTypeW(running.c_str());
+  if (drive != DRIVE_FIXED && drive != DRIVE_REMOVABLE)
+    return "FOLDER_ACCESS_DENIED";
+  for (const auto& component : folder.relative_path()) {
+    running /= component;
+    FileHandle handle(CreateFileW(Extended(running).c_str(),
+                                  FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+                                  nullptr, OPEN_EXISTING,
+                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                                  nullptr));
+    if (!handle.valid()) return ErrorCode(GetLastError());
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle.get(), &info) ||
+        !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+      return "FOLDER_ACCESS_DENIED";
+    ancestors.emplace_back(std::move(handle));
+  }
+  return nullptr;
+}
 }
 
 namespace baroieum {
@@ -119,6 +143,24 @@ std::string DefaultReceiveFolder() {
   fs::path result = fs::path(desktop) / L"\uD734\uB300\uD3F0\uC5D0\uC11C \uBC1B\uC740 \uD30C\uC77C";
   CoTaskMemFree(desktop);
   return Utf8(result.native());
+}
+
+CommitResult ValidateReceiveFolder(const std::string& folder_path,
+                                  bool create_if_missing) {
+  const fs::path folder = LocalAbsolutePath(Wide(folder_path));
+  if (folder.empty()) return {{}, "FOLDER_ACCESS_DENIED"};
+  std::vector<FileHandle> ancestors;
+  if (!create_if_missing) {
+    if (const auto err = PinFolder(folder, ancestors)) return {{}, err};
+  } else {
+    if (const auto err = PinFolder(folder.parent_path(), ancestors)) return {{}, err};
+    if (!CreateDirectoryW(Extended(folder).c_str(), nullptr)) {
+      const auto err = GetLastError();
+      if (err != ERROR_ALREADY_EXISTS) return {{}, ErrorCode(err)};
+    }
+    if (const auto err = PinFolder(folder, ancestors)) return {{}, err};
+  }
+  return {Utf8(folder.native()), {}};
 }
 
 CommitResult CommitVerifiedFile(const std::string& temporary_path,
@@ -137,22 +179,8 @@ CommitResult CommitVerifiedFile(const std::string& temporary_path,
                            TRUE) == CSTR_EQUAL) return {{}, "FOLDER_ACCESS_DENIED"};
 
   std::vector<FileHandle> ancestors;
-  fs::path running = dest.root_path();
-  for (const auto& component : dest.parent_path().relative_path()) {
-    running /= component;
-    FileHandle folder(CreateFileW(Extended(running).c_str(),
-                                  FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
-                                  nullptr, OPEN_EXISTING,
-                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-                                  nullptr));
-    if (!folder.valid()) return {{}, ErrorCode(GetLastError())};
-    BY_HANDLE_FILE_INFORMATION info{};
-    if (!GetFileInformationByHandle(folder.get(), &info) ||
-        !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
-      return {{}, "FOLDER_ACCESS_DENIED"};
-    ancestors.emplace_back(std::move(folder));
-  }
+  if (const auto err = PinFolder(dest.parent_path(), ancestors))
+    return {{}, err};
   // Guard against substituted files/symlinks. Source and destination are
   // app-created same-directory staging/journal paths. Verification is done
   // upstream; this handle denies concurrent content writes during rename.

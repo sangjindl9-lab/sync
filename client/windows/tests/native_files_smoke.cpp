@@ -22,6 +22,15 @@ int main() {
     ~Cleanup() { std::error_code ec; fs::remove_all(path, ec); }
   } cleanup{root};
 
+  const fs::path leaf = root / L"approved";
+  if (baroieum::ValidateReceiveFolder(leaf.u8string(), false).error.empty() ||
+      baroieum::ValidateReceiveFolder(leaf.u8string(), true).path != leaf.u8string() ||
+      baroieum::ValidateReceiveFolder((root / L"missing" / L"child").u8string(), true).error.empty() ||
+      !fs::is_directory(leaf)) {
+    std::cerr << "safe folder validation and leaf creation failed\n";
+    return 5;
+  }
+
   const fs::path first = root / L".pending-123";
   const fs::path original = root / L"\uC0AC\uC9C4.jpg";
   const fs::path distinct = root / L"\uC0AC\uC9C4 (1).jpg";
