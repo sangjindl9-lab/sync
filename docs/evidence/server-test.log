@@ -1,0 +1,411 @@
+TAP version 13
+# Subtest: 마이그레이션·계약
+    # Subtest: 마이그레이션은 순서대로 한 번만 적용된다
+    ok 1 - 마이그레이션은 순서대로 한 번만 적용된다
+      ---
+      duration_ms: 4.416729
+      type: 'test'
+      ...
+    # Subtest: 계약의 모든 operation 이 라우트로 등록되어 있고, 계약에 없는 /v1 라우트는 실시간 채널뿐이다
+    ok 2 - 계약의 모든 operation 이 라우트로 등록되어 있고, 계약에 없는 /v1 라우트는 실시간 채널뿐이다
+      ---
+      duration_ms: 11.170207
+      type: 'test'
+      ...
+    # Subtest: 생성된 ENUM 코드(TypeScript·Dart)가 계약과 같다
+    ok 3 - 생성된 ENUM 코드(TypeScript·Dart)가 계약과 같다
+      ---
+      duration_ms: 88.471173
+      type: 'test'
+      ...
+    # Subtest: 필드 검증 실패는 공통 오류 형식과 fields 를 돌려준다
+    ok 4 - 필드 검증 실패는 공통 오류 형식과 fields 를 돌려준다
+      ---
+      duration_ms: 13.390808
+      type: 'test'
+      ...
+    1..4
+ok 1 - 마이그레이션·계약
+  ---
+  duration_ms: 418.040375
+  type: 'suite'
+  ...
+# Subtest: QA-01 페어링
+    # Subtest: PC·폰·태블릿을 한 그룹에 연결한다(QR과 입력 코드)
+    ok 1 - PC·폰·태블릿을 한 그룹에 연결한다(QR과 입력 코드)
+      ---
+      duration_ms: 47.423519
+      type: 'test'
+      ...
+    # Subtest: 입력 코드는 소문자·하이픈·공백을 섞어 넣어도 된다
+    ok 2 - 입력 코드는 소문자·하이픈·공백을 섞어 넣어도 된다
+      ---
+      duration_ms: 6.176042
+      type: 'test'
+      ...
+    # Subtest: 승인 전에는 토큰을 받을 수 없고, 양쪽이 같은 확인 숫자를 본다
+    ok 3 - 승인 전에는 토큰을 받을 수 없고, 양쪽이 같은 확인 숫자를 본다
+      ---
+      duration_ms: 26.023682
+      type: 'test'
+      ...
+    # Subtest: 재사용한 QR은 PAIRING_ALREADY_USED 로 거부한다
+    ok 4 - 재사용한 QR은 PAIRING_ALREADY_USED 로 거부한다
+      ---
+      duration_ms: 14.563302
+      type: 'test'
+      ...
+    # Subtest: 하나의 초대에 요청이 둘이어도 승인은 하나만 성공한다(동시 승인 포함)
+    ok 5 - 하나의 초대에 요청이 둘이어도 승인은 하나만 성공한다(동시 승인 포함)
+      ---
+      duration_ms: 17.215406
+      type: 'test'
+      ...
+    # Subtest: 만료된 초대는 PAIRING_EXPIRED 로 거부하고, 요청 후 만료되면 승인도 거부한다
+    ok 6 - 만료된 초대는 PAIRING_EXPIRED 로 거부하고, 요청 후 만료되면 승인도 거부한다
+      ---
+      duration_ms: 14.807514
+      type: 'test'
+      ...
+    # Subtest: 다른 그룹의 기기는 요청을 볼 수도 승인할 수도 없다
+    ok 7 - 다른 그룹의 기기는 요청을 볼 수도 승인할 수도 없다
+      ---
+      duration_ms: 15.652114
+      type: 'test'
+      ...
+    # Subtest: 초대 값 원문은 DB에 저장하지 않는다
+    ok 8 - 초대 값 원문은 DB에 저장하지 않는다
+      ---
+      duration_ms: 2.827617
+      type: 'test'
+      ...
+    1..8
+ok 2 - QA-01 페어링
+  ---
+  duration_ms: 352.022512
+  type: 'suite'
+  ...
+# Subtest: 입력 코드 요청 제한
+    # Subtest: 같은 IP는 분당 5회까지만 시도할 수 있고 429에 Retry-After 가 있다
+    ok 1 - 같은 IP는 분당 5회까지만 시도할 수 있고 429에 Retry-After 가 있다
+      ---
+      duration_ms: 10.600152
+      type: 'test'
+      ...
+    # Subtest: 같은 설치 단위는 IP를 바꿔도 분당 5회로 제한된다
+    ok 2 - 같은 설치 단위는 IP를 바꿔도 분당 5회로 제한된다
+      ---
+      duration_ms: 6.835882
+      type: 'test'
+      ...
+    # Subtest: 연속 실패가 쌓이면 올바른 코드도 한동안 받지 않는다
+    ok 3 - 연속 실패가 쌓이면 올바른 코드도 한동안 받지 않는다
+      ---
+      duration_ms: 0.202205
+      type: 'test'
+      ...
+    1..3
+ok 3 - 입력 코드 요청 제한
+  ---
+  duration_ms: 214.907626
+  type: 'suite'
+  ...
+# Subtest: 기기 키 인증·토큰·연결 해제
+    # Subtest: 난수는 60초짜리이고 한 번만 쓸 수 있다
+    ok 1 - 난수는 60초짜리이고 한 번만 쓸 수 있다
+      ---
+      duration_ms: 9.574298
+      type: 'test'
+      ...
+    # Subtest: 다른 키로 서명하면 토큰을 주지 않는다
+    ok 2 - 다른 키로 서명하면 토큰을 주지 않는다
+      ---
+      duration_ms: 4.942181
+      type: 'test'
+      ...
+    # Subtest: 만료된 난수는 거부한다
+    ok 3 - 만료된 난수는 거부한다
+      ---
+      duration_ms: 5.740921
+      type: 'test'
+      ...
+    # Subtest: access 15분·refresh 30일이 기본이고 refresh 는 해시로만 저장하며 회전한다
+    ok 4 - access 15분·refresh 30일이 기본이고 refresh 는 해시로만 저장하며 회전한다
+      ---
+      duration_ms: 25.716364
+      type: 'test'
+      ...
+    # Subtest: 변조하거나 만료된 access token 은 거부한다
+    ok 5 - 변조하거나 만료된 access token 은 거부한다
+      ---
+      duration_ms: 0.827447
+      type: 'test'
+      ...
+    # Subtest: 기기 이름을 바꾸면 목록에 반영된다
+    ok 6 - 기기 이름을 바꾸면 목록에 반영된다
+      ---
+      duration_ms: 6.025794
+      type: 'test'
+      ...
+    # Subtest: QA-09 해제된 기기는 기존 토큰·갱신·재발급이 모두 막힌다
+    ok 7 - QA-09 해제된 기기는 기존 토큰·갱신·재발급이 모두 막힌다
+      ---
+      duration_ms: 36.00869
+      type: 'test'
+      ...
+    # Subtest: 다른 그룹의 기기는 이름 변경·해제를 할 수 없다
+    ok 8 - 다른 그룹의 기기는 이름 변경·해제를 할 수 없다
+      ---
+      duration_ms: 15.807205
+      type: 'test'
+      ...
+    1..8
+ok 4 - 기기 키 인증·토큰·연결 해제
+  ---
+  duration_ms: 357.691327
+  type: 'suite'
+  ...
+# Subtest: 링크·텍스트
+    # Subtest: QA-03 링크는 같은 URL 그대로 전달되고 수신 목록에서 열림 표시를 남긴다
+    ok 1 - QA-03 링크는 같은 URL 그대로 전달되고 수신 목록에서 열림 표시를 남긴다
+      ---
+      duration_ms: 42.475614
+      type: 'test'
+      ...
+    # Subtest: QA-03 file:, javascript: 등 HTTP/HTTPS 가 아닌 입력은 INVALID_LINK 로 거부한다
+    ok 2 - QA-03 file:, javascript: 등 HTTP/HTTPS 가 아닌 입력은 INVALID_LINK 로 거부한다
+      ---
+      duration_ms: 15.790693
+      type: 'test'
+      ...
+    # Subtest: QA-05 텍스트는 그대로 전달되고 복사 표시는 한 번만 반영된다
+    ok 3 - QA-05 텍스트는 그대로 전달되고 복사 표시는 한 번만 반영된다
+      ---
+      duration_ms: 19.043135
+      type: 'test'
+      ...
+    # Subtest: 텍스트는 UTF-8 64KiB까지
+    ok 4 - 텍스트는 UTF-8 64KiB까지
+      ---
+      duration_ms: 9.636009
+      type: 'test'
+      ...
+    1..4
+ok 5 - 링크·텍스트
+  ---
+  duration_ms: 444.405895
+  type: 'suite'
+  ...
+# Subtest: 전송 생성 규칙
+    # Subtest: 같은 clientRequestId 의 같은 요청은 같은 응답, 내용이 바뀌면 409
+    ok 1 - 같은 clientRequestId 의 같은 요청은 같은 응답, 내용이 바뀌면 409
+      ---
+      duration_ms: 21.921094
+      type: 'test'
+      ...
+    # Subtest: 전송당 최대 100개, 파일당 1GiB, 합계 2GiB
+    ok 2 - 전송당 최대 100개, 파일당 1GiB, 합계 2GiB
+      ---
+      duration_ms: 7.811502
+      type: 'test'
+      ...
+    # Subtest: 파일 이름에 경로 구분자·제어문자를 넣을 수 없고, 자기 자신·다른 그룹 기기로는 보낼 수 없다
+    ok 3 - 파일 이름에 경로 구분자·제어문자를 넣을 수 없고, 자기 자신·다른 그룹 기기로는 보낼 수 없다
+      ---
+      duration_ms: 11.833995
+      type: 'test'
+      ...
+    1..3
+ok 6 - 전송 생성 규칙
+  ---
+  duration_ms: 41.966375
+  type: 'suite'
+  ...
+# Subtest: 파일 전송
+    # Subtest: QA-02 한글 파일명 사진과 동영상: 여러 조각 업로드 → 대상 기기가 받은 바이트의 SHA-256 이 원본과 같다
+    ok 1 - QA-02 한글 파일명 사진과 동영상: 여러 조각 업로드 → 대상 기기가 받은 바이트의 SHA-256 이 원본과 같다
+      ---
+      duration_ms: 325.944593
+      type: 'test'
+      ...
+    # Subtest: 서버 업로드 완료와 기기 저장 완료는 따로 기록된다(수신 확인 전에는 저장됨이 아니다)
+    ok 2 - 서버 업로드 완료와 기기 저장 완료는 따로 기록된다(수신 확인 전에는 저장됨이 아니다)
+      ---
+      duration_ms: 55.818236
+      type: 'test'
+      ...
+    # Subtest: 저장 실패는 오류 코드와 함께 남고 같은 항목을 다시 시도해 저장할 수 있다(QA-06 서버 부분)
+    ok 3 - 저장 실패는 오류 코드와 함께 남고 같은 항목을 다시 시도해 저장할 수 있다(QA-06 서버 부분)
+      ---
+      duration_ms: 56.927805
+      type: 'test'
+      ...
+    # Subtest: QA-07 업로드를 중단했다가 저장소의 파트 목록 기준으로 이어 올린다
+    ok 4 - QA-07 업로드를 중단했다가 저장소의 파트 목록 기준으로 이어 올린다
+      ---
+      duration_ms: 268.966243
+      type: 'test'
+      ...
+    # Subtest: QA-07 다운로드를 중단했다가 Range 로 이어 받고 객체 식별 정보(etag)가 같다
+    ok 5 - QA-07 다운로드를 중단했다가 Range 로 이어 받고 객체 식별 정보(etag)가 같다
+      ---
+      duration_ms: 88.336374
+      type: 'test'
+      ...
+    # Subtest: QA-08 같은 완료 요청을 여러 번(동시에도) 보내도 결과는 하나다
+    ok 6 - QA-08 같은 완료 요청을 여러 번(동시에도) 보내도 결과는 하나다
+      ---
+      duration_ms: 104.640662
+      type: 'test'
+      ...
+    # Subtest: 검증 도중 서버가 죽어 VERIFYING 에 멈춘 항목은 정리 작업이 다시 검증한다
+    ok 7 - 검증 도중 서버가 죽어 VERIFYING 에 멈춘 항목은 정리 작업이 다시 검증한다
+      ---
+      duration_ms: 36.54119
+      type: 'test'
+      ...
+    # Subtest: 올라온 내용이 선언한 SHA-256 과 다르면 HASH_MISMATCH 이고 객체와 예약을 정리한다
+    ok 8 - 올라온 내용이 선언한 SHA-256 과 다르면 HASH_MISMATCH 이고 객체와 예약을 정리한다
+      ---
+      duration_ms: 52.886674
+      type: 'test'
+      ...
+    # Subtest: 배치에서 일부만 실패하면 전송은 PARTIAL 이고 성공한 항목은 다시 보내지 않는다
+    ok 9 - 배치에서 일부만 실패하면 전송은 PARTIAL 이고 성공한 항목은 다시 보내지 않는다
+      ---
+      duration_ms: 77.687827
+      type: 'test'
+      ...
+    # Subtest: 빈 파일(0바이트)도 전송된다
+    ok 10 - 빈 파일(0바이트)도 전송된다
+      ---
+      duration_ms: 21.515909
+      type: 'test'
+      ...
+    # Subtest: READY 전에는 취소할 수 있고 취소하면 예약이 풀린다
+    ok 11 - READY 전에는 취소할 수 있고 취소하면 예약이 풀린다
+      ---
+      duration_ms: 53.91437
+      type: 'test'
+      ...
+    1..11
+ok 7 - 파일 전송
+  ---
+  duration_ms: 1143.927863
+  type: 'suite'
+  ...
+# Subtest: QA-09 접근 제어
+    # Subtest: 다운로드 URL은 대상 기기에만, 60초 이내로 발급한다
+    ok 1 - 다운로드 URL은 대상 기기에만, 60초 이내로 발급한다
+      ---
+      duration_ms: 43.56404
+      type: 'test'
+      ...
+    # Subtest: 다른 그룹·제3 기기는 전송 상세·수신 목록·업로드·중계본 삭제에 접근할 수 없다
+    ok 2 - 다른 그룹·제3 기기는 전송 상세·수신 목록·업로드·중계본 삭제에 접근할 수 없다
+      ---
+      duration_ms: 50.110216
+      type: 'test'
+      ...
+    # Subtest: 해제된 기기 토큰으로는 수신 목록·상세·다운로드가 모두 막힌다
+    ok 3 - 해제된 기기 토큰으로는 수신 목록·상세·다운로드가 모두 막힌다
+      ---
+      duration_ms: 51.227373
+      type: 'test'
+      ...
+    # Subtest: access token 은 만료 시각이 지나면 검증되지 않는다
+    ok 4 - access token 은 만료 시각이 지나면 검증되지 않는다
+      ---
+      duration_ms: 0.217996
+      type: 'test'
+      ...
+    1..4
+ok 8 - QA-09 접근 제어
+  ---
+  duration_ms: 145.374273
+  type: 'suite'
+  ...
+# Subtest: 오프라인 큐·이벤트
+    # Subtest: QA-07 받는 기기가 꺼져 있어도 큐에 남고, 켜진 뒤 cursor 로 빠짐없이 당겨 온다
+    ok 1 - QA-07 받는 기기가 꺼져 있어도 큐에 남고, 켜진 뒤 cursor 로 빠짐없이 당겨 온다
+      ---
+      duration_ms: 29.726405
+      type: 'test'
+      ...
+    # Subtest: 실시간 신호에는 식별자만 들어 있다
+    ok 2 - 실시간 신호에는 식별자만 들어 있다
+      ---
+      duration_ms: 315.050419
+      type: 'test'
+      ...
+    1..2
+ok 9 - 오프라인 큐·이벤트
+  ---
+  duration_ms: 344.944572
+  type: 'suite'
+  ...
+# Subtest: 바로가기·회신
+    # Subtest: QA-06 바로가기는 PC에서만 만들고 ID와 표시명만 공유된다
+    ok 1 - QA-06 바로가기는 PC에서만 만들고 ID와 표시명만 공유된다
+      ---
+      duration_ms: 55.288438
+      type: 'test'
+      ...
+    # Subtest: QA-04 PDF를 받아 서명본을 replyToTransferId 로 원래 기기에 돌려보낸다(원본은 그대로)
+    ok 2 - QA-04 PDF를 받아 서명본을 replyToTransferId 로 원래 기기에 돌려보낸다(원본은 그대로)
+      ---
+      duration_ms: 114.928215
+      type: 'test'
+      ...
+    1..2
+ok 10 - 바로가기·회신
+  ---
+  duration_ms: 170.405102
+  type: 'suite'
+  ...
+# Subtest: 용량·만료 정리
+    # Subtest: 동시에 들어온 예약을 합산해 그룹 용량을 넘기지 않는다
+    ok 1 - 동시에 들어온 예약을 합산해 그룹 용량을 넘기지 않는다
+      ---
+      duration_ms: 32.788403
+      type: 'test'
+      ...
+    # Subtest: 24시간 안에 끝내지 못한 업로드는 만료되어 예약이 풀린다
+    ok 2 - 24시간 안에 끝내지 못한 업로드는 만료되어 예약이 풀린다
+      ---
+      duration_ms: 29.147443
+      type: 'test'
+      ...
+    # Subtest: QA-09 보관 기간이 지나면 객체와 예약 공간이 해제되고, 이미 받은 사본에는 영향이 없다
+    ok 3 - QA-09 보관 기간이 지나면 객체와 예약 공간이 해제되고, 이미 받은 사본에는 영향이 없다
+      ---
+      duration_ms: 90.345746
+      type: 'test'
+      ...
+    # Subtest: 저장소 삭제가 실패하면 표시가 남아 다음 정리 때 다시 시도한다
+    ok 4 - 저장소 삭제가 실패하면 표시가 남아 다음 정리 때 다시 시도한다
+      ---
+      duration_ms: 40.049481
+      type: 'test'
+      ...
+    # Subtest: 중계본 삭제는 서버 사본만 지우고 텍스트·링크 내용도 지운다
+    ok 5 - 중계본 삭제는 서버 사본만 지우고 텍스트·링크 내용도 지운다
+      ---
+      duration_ms: 56.87889
+      type: 'test'
+      ...
+    1..5
+ok 11 - 용량·만료 정리
+  ---
+  duration_ms: 617.694439
+  type: 'suite'
+  ...
+1..11
+# tests 54
+# suites 11
+# pass 54
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5151.67538

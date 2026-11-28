@@ -1,0 +1,177 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.24.5'
+  # 앱이 접속할 서버 주소. 저장소 변수(Settings → Variables)에 APP_BASE_URL 을 넣으면 그 값으로 빌드한다.
+  APP_BASE_URL: ${{ vars.APP_BASE_URL || 'http://localhost:8080' }}
+
+jobs:
+  server:
+    name: 서버 — 계약·정적 검사·마이그레이션·테스트
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: baroieum
+          POSTGRES_PASSWORD: baroieum
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U baroieum" --health-interval 5s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: 계약에서 생성한 코드가 최신인지 확인
+        run: npm run check:contract
+      - name: 정적 검사(타입)
+        run: npm run typecheck
+      - run: npm run build
+      - name: S3 호환 저장소 에뮬레이터
+        run: |
+          pip install "moto[server]"
+          nohup moto_server -H 127.0.0.1 -p 59000 > /tmp/moto.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:59000/ > /dev/null && break; sleep 1; done
+      - name: 마이그레이션·API 계약·권한·전송 재개 테스트
+        env:
+          TEST_DATABASE_URL: postgres://baroieum:baroieum@127.0.0.1:5432/postgres
+          TEST_S3_ENDPOINT: http://127.0.0.1:59000
+        run: npm test
+
+  client:
+    name: 클라이언트 — 정적 검사·단위 테스트
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 테스트용 SQLite 라이브러리
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - run: flutter pub get
+      - name: 정적 검사 (오류·경고는 실패, 참고 수준 안내만 통과)
+        run: flutter analyze --no-fatal-infos
+      - name: 단위 테스트 (계약 일치, 파일 이름·저장·규칙, 수신 저널, PDF 좌표)
+        run: flutter test
+
+  android:
+    name: Android — APK·AAB 빌드
+    needs: [server, client]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 플랫폼 뼈대 생성 + 바로이음 설정 적용
+        run: |
+          flutter create --platforms=android --org kr.eumsoft --project-name baroieum .
+          python3 tool/apply_platform_overlay.py android
+      - run: flutter pub get
+      - name: APK (설치 확인용)
+        run: flutter build apk --release --dart-define=APP_BASE_URL=${{ env.APP_BASE_URL }}
+      - name: AAB (스토어 출시용 경로 — 업로드 키 서명은 docs/release.md 참고)
+        run: flutter build appbundle --release --dart-define=APP_BASE_URL=${{ env.APP_BASE_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baroieum-android
+          if-no-files-found: error
+          path: |
+            client/build/app/outputs/flutter-apk/app-release.apk
+            client/build/app/outputs/bundle/release/app-release.aab
+
+  windows:
+    name: Windows — 앱·설치 파일 빌드
+    needs: [server, client]
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 플랫폼 뼈대 생성 + 바로이음 설정 적용
+        run: |
+          flutter create --platforms=windows --org kr.eumsoft --project-name baroieum .
+          python tool/apply_platform_overlay.py windows
+      - run: flutter pub get
+      - run: flutter build windows --release --dart-define=APP_BASE_URL=${{ env.APP_BASE_URL }}
+      - name: 설치 파일 (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc installer\baroieum.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baroieum-windows
+          if-no-files-found: error
+          path: |
+            client/build/installer/BaroIeum-Setup.exe
+
+  ios:
+    name: iOS·iPadOS — 서명 없는 빌드
+    needs: [server, client]
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 플랫폼 뼈대 생성 + 바로이음 설정 적용 + Share Extension 타깃 추가
+        run: |
+          flutter create --platforms=ios --org kr.eumsoft --project-name baroieum .
+          python3 tool/apply_platform_overlay.py ios
+          ruby platform_overlay/ios/add_share_extension.rb
+      - run: flutter pub get
+      - name: 서명 없이 빌드 (실기기 설치·App Store 제출에는 서명이 필요 — docs/release.md)
+        run: flutter build ios --release --no-codesign --dart-define=APP_BASE_URL=${{ env.APP_BASE_URL }}
+      - name: 산출물 묶기
+        run: cd build/ios/iphoneos && zip -qry ../../baroieum-ios-unsigned.zip Runner.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baroieum-ios-unsigned
+          if-no-files-found: error
+          path: client/build/baroieum-ios-unsigned.zip

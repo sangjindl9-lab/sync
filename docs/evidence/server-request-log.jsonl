@@ -1,0 +1,41 @@
+{"level":30,"time":1795871311064,"pid":6299,"hostname":"vm","msg":"Server listening at http://127.0.0.1:8080"}
+{"level":30,"time":1795871311064,"pid":6299,"hostname":"vm","msg":"Server listening at http://192.0.2.2:8080"}
+{"level":30,"time":1795871311064,"pid":6299,"hostname":"vm","push":"off","msg":"바로이음 서버 시작"}
+{"level":30,"time":1795871313921,"pid":6299,"hostname":"vm","reqId":"req-mx0feubl-0","req":{"method":"POST","url":"/v1/groups","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871313929,"pid":6299,"hostname":"vm","reqId":"req-mx0feubl-0","res":{"statusCode":201},"responseTime":7.708291999999801,"msg":"request completed"}
+{"level":30,"time":1795871313936,"pid":6299,"hostname":"vm","reqId":"req-mx0feuc0-1","req":{"method":"POST","url":"/v1/auth/challenge","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871313938,"pid":6299,"hostname":"vm","reqId":"req-mx0feuc0-1","res":{"statusCode":201},"responseTime":2.24058500000001,"msg":"request completed"}
+{"level":30,"time":1795871313940,"pid":6299,"hostname":"vm","reqId":"req-mx0feuc4-2","req":{"method":"POST","url":"/v1/auth/token","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871313945,"pid":6299,"hostname":"vm","reqId":"req-mx0feuc4-2","res":{"statusCode":200},"responseTime":4.80317100000002,"msg":"request completed"}
+{"level":30,"time":1795871313948,"pid":6299,"hostname":"vm","reqId":"req-mx0feucc-3","req":{"method":"POST","url":"/v1/pairing/invites","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871313950,"pid":6299,"hostname":"vm","reqId":"req-mx0feucc-3","res":{"statusCode":201},"responseTime":2.205919999999878,"msg":"request completed"}
+{"level":30,"time":1795871313952,"pid":6299,"hostname":"vm","reqId":"req-mx0feucg-4","req":{"method":"POST","url":"/v1/pairing/requests","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871313958,"pid":6299,"hostname":"vm","reqId":"req-mx0feucg-4","res":{"statusCode":201},"responseTime":6.01943300000039,"msg":"request completed"}
+{"level":30,"time":1795871313958,"pid":6299,"hostname":"vm","reqId":"req-mx0feucm-5","req":{"method":"GET","url":"/v1/pairing/requests","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871313960,"pid":6299,"hostname":"vm","reqId":"req-mx0feucm-5","res":{"statusCode":200},"responseTime":1.7548839999999473,"msg":"request completed"}
+{"level":30,"time":1795871313961,"pid":6299,"hostname":"vm","reqId":"req-mx0feucp-6","req":{"method":"POST","url":"/v1/pairing/requests/3bcea488-4b3e-4510-b753-8f213284f128/approve","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871313965,"pid":6299,"hostname":"vm","reqId":"req-mx0feucp-6","res":{"statusCode":200},"responseTime":3.560277000000042,"msg":"request completed"}
+{"level":30,"time":1795871313966,"pid":6299,"hostname":"vm","reqId":"req-mx0feucu-7","req":{"method":"GET","url":"/v1/pairing/requests/3bcea488-4b3e-4510-b753-8f213284f128","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871313968,"pid":6299,"hostname":"vm","reqId":"req-mx0feucu-7","res":{"statusCode":200},"responseTime":2.2946850000002996,"msg":"request completed"}
+{"level":30,"time":1795871313969,"pid":6299,"hostname":"vm","reqId":"req-mx0feucx-8","req":{"method":"POST","url":"/v1/auth/challenge","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871313971,"pid":6299,"hostname":"vm","reqId":"req-mx0feucx-8","res":{"statusCode":201},"responseTime":1.729403999999704,"msg":"request completed"}
+{"level":30,"time":1795871313972,"pid":6299,"hostname":"vm","reqId":"req-mx0feud0-9","req":{"method":"POST","url":"/v1/auth/token","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871313975,"pid":6299,"hostname":"vm","reqId":"req-mx0feud0-9","res":{"statusCode":200},"responseTime":2.4547719999995934,"msg":"request completed"}
+{"level":30,"time":1795871313977,"pid":6299,"hostname":"vm","reqId":"req-mx0feud5-a","req":{"method":"POST","url":"/v1/transfers","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871313983,"pid":6299,"hostname":"vm","reqId":"req-mx0feud5-a","res":{"statusCode":201},"responseTime":6.107281999999941,"msg":"request completed"}
+{"level":30,"time":1795871313985,"pid":6299,"hostname":"vm","reqId":"req-mx0feudc-b","req":{"method":"POST","url":"/v1/transfers","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871313995,"pid":6299,"hostname":"vm","reqId":"req-mx0feudc-b","res":{"statusCode":201},"responseTime":10.178656000000046,"msg":"request completed"}
+{"level":30,"time":1795871313996,"pid":6299,"hostname":"vm","reqId":"req-mx0feudn-c","req":{"method":"POST","url":"/v1/items/7ecfb080-19e7-4303-ae90-1117396f2aeb/upload","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871314009,"pid":6299,"hostname":"vm","reqId":"req-mx0feudn-c","res":{"statusCode":200},"responseTime":13.732524000000012,"msg":"request completed"}
+{"level":30,"time":1795871314011,"pid":6299,"hostname":"vm","reqId":"req-mx0feue3-d","req":{"method":"POST","url":"/v1/items/7ecfb080-19e7-4303-ae90-1117396f2aeb/upload/parts","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871314015,"pid":6299,"hostname":"vm","reqId":"req-mx0feue3-d","res":{"statusCode":200},"responseTime":4.605381999999736,"msg":"request completed"}
+{"level":30,"time":1795871314021,"pid":6299,"hostname":"vm","reqId":"req-mx0feued-e","req":{"method":"POST","url":"/v1/items/7ecfb080-19e7-4303-ae90-1117396f2aeb/upload/complete","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871314042,"pid":6299,"hostname":"vm","reqId":"req-mx0feued-e","res":{"statusCode":200},"responseTime":21.056240999999773,"msg":"request completed"}
+{"level":30,"time":1795871314043,"pid":6299,"hostname":"vm","reqId":"req-mx0feuez-f","req":{"method":"GET","url":"/v1/inbox","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871314046,"pid":6299,"hostname":"vm","reqId":"req-mx0feuez-f","res":{"statusCode":200},"responseTime":2.411852000000181,"msg":"request completed"}
+{"level":30,"time":1795871314046,"pid":6299,"hostname":"vm","reqId":"req-mx0feuf2-g","req":{"method":"POST","url":"/v1/items/7ecfb080-19e7-4303-ae90-1117396f2aeb/download","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871314053,"pid":6299,"hostname":"vm","reqId":"req-mx0feuf2-g","res":{"statusCode":200},"responseTime":6.0761710000001585,"msg":"request completed"}
+{"level":30,"time":1795871314057,"pid":6299,"hostname":"vm","reqId":"req-mx0feufd-h","req":{"method":"PUT","url":"/v1/items/7ecfb080-19e7-4303-ae90-1117396f2aeb/receipt","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50064},"msg":"incoming request"}
+{"level":30,"time":1795871314061,"pid":6299,"hostname":"vm","reqId":"req-mx0feufd-h","res":{"statusCode":200},"responseTime":3.719362999999703,"msg":"request completed"}
+{"level":30,"time":1795871314062,"pid":6299,"hostname":"vm","reqId":"req-mx0feufi-i","req":{"method":"GET","url":"/v1/transfers/c38aa88a-61d6-4b74-bd36-247919752c99","host":"localhost:8080","remoteAddress":"127.0.0.1","remotePort":50072},"msg":"incoming request"}
+{"level":30,"time":1795871314063,"pid":6299,"hostname":"vm","reqId":"req-mx0feufi-i","res":{"statusCode":200},"responseTime":1.4734590000002754,"msg":"request completed"}
