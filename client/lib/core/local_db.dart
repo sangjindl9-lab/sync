@@ -390,6 +390,26 @@ class LocalDb {
     setValue('default_folder_real', folder?.realPath);
   }
 
+  /// 설정과 아직 수동 저장을 기다리는 수신 항목을 함께 반영한다.
+  /// 이미 저장했거나 만료된 파일, 보낸 파일은 다시 받지 않는다.
+  void configureAutoSave(bool enabled, {ApprovedFolder? folder}) => transaction(() {
+        if (folder != null) setDefaultFolder(folder);
+        if (enabled && defaultFolder() == null) {
+          throw StateError('자동 저장은 승인한 기본 폴더가 필요합니다.');
+        }
+        setFlag('auto_save', enabled);
+        if (enabled) {
+          _db.execute(
+            """UPDATE items
+               SET local_state = ?, attempts = 0, next_attempt_at = NULL,
+                   last_error_code = NULL, last_error_message = NULL
+               WHERE local_state = ? AND transfer_id IN
+                 (SELECT local_id FROM transfers WHERE outgoing = 0)""",
+            [LocalState.pending.name, LocalState.manual.name],
+          );
+        }
+      });
+
   /// 모든 로컬 기록을 지운다(연결 초기화). 기기에 저장한 파일은 지우지 않는다.
   void wipe() => transaction(() {
         for (final table in ['items', 'transfers', 'devices', 'shortcuts', 'kv', 'type_rules', 'shortcut_folders']) {

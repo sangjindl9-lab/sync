@@ -1,8 +1,34 @@
 // 수신 저널·대기열 저장소 테스트. 시스템의 libsqlite3 가 필요하다(Ubuntu: libsqlite3-dev).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:baroieum/contract/contract.g.dart';
+import 'package:baroieum/core/api_client.dart';
+import 'package:baroieum/core/download_worker.dart';
 import 'package:baroieum/core/local_db.dart';
 import 'package:baroieum/core/models.dart';
+import 'package:baroieum/core/save_rules.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:path/path.dart' as p;
+
+class _WindowsReceivePolicy implements SavePolicy {
+  _WindowsReceivePolicy(this.db);
+
+  final LocalDb db;
+
+  @override
+  SaveDecision decide(LocalItem item, LocalTransfer transfer) => decideSaveFolder(
+        autoSave: db.getFlag('auto_save'),
+        kind: item.kind,
+        shortcutId: transfer.shortcutId,
+        shortcutFolders: db.shortcutFolders(),
+        typeRules: db.typeRules(),
+        defaultFolder: db.defaultFolder(),
+      );
+}
 
 Map<String, dynamic> serverTransfer({
   String id = 't-1',
@@ -111,6 +137,73 @@ void main() {
     expect(db.takeUncheckedTexts(), isEmpty);
     db.applyServerTransfer(text('b', '둘째 메모'), selfDeviceId: 'pc');
     expect(db.takeUncheckedTexts().map((i) => i.text), ['둘째 메모']);
+  });
+
+  test('폴더를 승인하면 대기 중인 전송을 내려받아 검증 후 저장하고 수신 확인을 보낸다', () async {
+    final root = await Directory.systemTemp.createTemp('baroieum-receive-');
+    addTearDown(() async { await root.delete(recursive: true); });
+    final defaultDir = await Directory(p.join(root.path, '기본 폴더')).create();
+    final shortcutDir = await Directory(p.join(root.path, '현장 사진')).create();
+    final bytes = utf8.encode('synthetic incoming file');
+    const filename = '사진.jpg';
+    const fileId = 'i-1';
+    final incoming = serverTransfer(items: [
+      {
+        'id': fileId, 'clientItemId': 'c-1', 'kind': 'PHOTO', 'state': 'READY',
+        'name': filename, 'mediaType': 'image/jpeg', 'sizeBytes': bytes.length,
+        'sha256': sha256.convert(bytes).toString(),
+      },
+    ])..['shortcutId'] = 'job-photographs';
+    db.applyServerTransfer(incoming, selfDeviceId: 'pc');
+
+    final requests = <String>[];
+    final api = ApiClient(httpClient: MockClient((request) async {
+      requests.add(request.url.path);
+      switch (request.url.path) {
+        case '/v1/items/i-1/download':
+          return http.Response('{"etag":"fixture-v1","url":"https://test.invalid/object"}', 200);
+        case '/object':
+          return http.Response.bytes(bytes, 200);
+        case '/v1/items/i-1/receipt':
+          expect(jsonDecode(request.body), {'status': 'SAVED'});
+          return http.Response('{"status":"SAVED"}', 200);
+        default:
+          fail('Unexpected request: ${request.url}');
+      }
+    }));
+    addTearDown(api.close);
+    final worker = DownloadWorker(api, db, _WindowsReceivePolicy(db), () {});
+    addTearDown(worker.dispose);
+
+    await worker.kick();
+    expect(db.item(fileId)!.localState, LocalState.manual);
+    expect(requests, isEmpty);
+    expect(() => db.configureAutoSave(true), throwsStateError);
+    expect(db.item(fileId)!.localState, LocalState.manual);
+    expect(db.getFlag('auto_save'), isFalse);
+
+    final existing = File(p.join(shortcutDir.path, filename));
+    await existing.writeAsString('existing file');
+    db.setShortcutFolder('job-photographs', ApprovedFolder(shortcutDir.path, shortcutDir.resolveSymbolicLinksSync()));
+    db.configureAutoSave(true, folder: ApprovedFolder(defaultDir.path, defaultDir.resolveSymbolicLinksSync()));
+    expect(db.item(fileId)!.localState, LocalState.pending);
+
+    await worker.kick();
+    final item = db.item(fileId)!;
+    expect(item.localState, LocalState.saved);
+    expect(item.receiptStatus?.wire, 'SAVED');
+    expect(item.finalPath, p.join(shortcutDir.resolveSymbolicLinksSync(), '사진 (1).jpg'));
+    expect(await File(item.finalPath!).readAsBytes(), bytes);
+    expect(await existing.readAsString(), 'existing file');
+    expect(await defaultDir.list().isEmpty, isTrue);
+    expect(requests, ['/v1/items/i-1/download', '/object', '/v1/items/i-1/receipt']);
+
+    db.applyServerTransfer(incoming, selfDeviceId: 'pc');
+    db.configureAutoSave(false);
+    db.configureAutoSave(true);
+    await worker.kick();
+    expect(db.item(fileId)!.finalPath, item.finalPath);
+    expect(requests.length, 3);
   });
 
   test('설정과 저장 규칙은 이 기기에만 보관된다', () {

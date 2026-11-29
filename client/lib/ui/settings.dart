@@ -73,7 +73,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       folder = await _pickFolder(suggestion: suggestion);
       if (folder == null) return;
     }
+    if (!mounted) return;
     app.setAutoSave(true, folder: folder);
+    showMessage(context, '자동 저장을 켰습니다. 이 PC에서 바로이음이 실행 중이면 지정 폴더에 저장합니다.');
+  }
+
+  Future<void> _changeDefaultFolder() async {
+    final app = AppScope.of(context);
+    final suggestion = app.defaultFolder == null ? await WindowsShell.suggestedReceiveFolder() : null;
+    if (!mounted) return;
+    final folder = await _pickFolder(suggestion: suggestion, title: '기본 수신 폴더');
+    if (!mounted || folder == null) return;
+    app.setDefaultFolder(folder);
+    showMessage(context, '기본 수신 폴더를 변경했습니다.');
   }
 
   Future<void> _addTypeRule() async {
@@ -137,17 +149,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: const Text('기본 수신 폴더'),
                 subtitle: Text(app.defaultFolder?.folder ?? '아직 정하지 않음 (제안: 바탕화면 › 휴대폰에서 받은 파일)'),
                 trailing: TextButton(
-                  onPressed: () async {
-                    final suggestion = app.defaultFolder == null ? await WindowsShell.suggestedReceiveFolder() : null;
-                    final folder = await _pickFolder(suggestion: suggestion, title: '기본 수신 폴더');
-                    if (folder != null) app.setDefaultFolder(folder);
-                  },
-                  child: const Text('변경'),
+                  onPressed: app.defaultFolder == null ? () => _toggleAutoSave(true) : _changeDefaultFolder,
+                  child: Text(app.defaultFolder == null ? '폴더 지정 후 자동 저장 켜기' : '변경'),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text('저장 순서: ① 보낼 때 고른 바로가기 → ② 종류별 규칙(위에서부터 첫 번째로 켜진 규칙) → ③ 기본 폴더.\n같은 이름의 파일이 있으면 덮어쓰지 않고 "이름 (1)"처럼 구분합니다. 받은 파일을 자동으로 실행하지 않습니다.', style: text.bodySmall),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text('PC에서 바로이음이 실행 중이어야 받습니다. 창을 닫아도 받으려면 아래에서 트레이 실행을 켜세요. PC가 꺼져 있거나 앱을 완전히 종료하면, 보관 기한이 지나지 않은 파일을 다음 실행 때 받습니다.', style: text.bodySmall),
               ),
               header('종류별 규칙'),
               for (var i = 0; i < rules.length; i++)

@@ -50,6 +50,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
         ],
+        if (app.isWindows) ...[
+          NoticeCard(
+            icon: app.autoSave ? Icons.folder_outlined : Icons.create_new_folder_outlined,
+            message: app.autoSave
+                ? '받은 파일 자동 저장 켜짐\n기본 폴더: ${app.defaultFolder?.folder ?? "미지정"}'
+                : 'PC에서 받은 파일을 자동 저장하려면 수신 폴더를 지정하고 자동 저장을 켜세요.',
+            actions: [
+              TextButton(
+                onPressed: () => _open(const SettingsScreen()),
+                child: Text(app.autoSave ? '저장 규칙 보기' : '자동 저장 설정'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         _BigAction(
           icon: Icons.desktop_windows_outlined,
           title: '내 PC로 보내기',

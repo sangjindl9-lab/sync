@@ -694,15 +694,9 @@ class AppController extends ChangeNotifier implements SavePolicy {
   }
 
   void setAutoSave(bool value, {ApprovedFolder? folder}) {
-    if (folder != null) db.setDefaultFolder(folder);
-    db.setFlag('auto_save', value);
+    db.configureAutoSave(value, folder: folder);
     _changed();
-    if (value) {
-      // 직접 저장을 기다리던 항목을 자동 저장으로 돌린다.
-      for (final i in db.itemsInStates([LocalState.manual], outgoing: false)) {
-        downloads.retry(i.localId);
-      }
-    }
+    if (value) unawaited(_runWorkers());
   }
 
   void setDefaultFolder(ApprovedFolder folder) {
