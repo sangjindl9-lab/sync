@@ -1,3 +1,4 @@
+import { PRIVACY_HTML } from './privacy.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import websocket from '@fastify/websocket';
 import type { Config } from './config.js';
@@ -168,6 +169,9 @@ export async function buildApp(cfg: Config, overrides: Partial<Pick<Ctx, 'limite
   );
 
   await app.register(websocket, { options: { maxPayload: 4096 } });
+
+  // 스토어 제출용 공개 개인정보처리방침
+  app.get('/privacy', async (_req, reply) => reply.type('text/html; charset=utf-8').send(PRIVACY_HTML));
 
   app.get('/healthz', async () => {
     await db.query('SELECT 1');
