@@ -9,6 +9,7 @@ import '../core/identity.dart';
 import '../core/save_rules.dart';
 import '../platform/windows_shell.dart';
 import 'common.dart';
+import 'privacy_notice.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -266,6 +267,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const ListTile(
               title: Text('보호 범위'),
               subtitle: Text('기기와 서버 사이는 HTTPS로 보호되고 파일은 비공개 저장소에 잠시 보관됩니다. 서버를 거쳐 전달하는 방식이며 종단간 암호화는 제공하지 않습니다.'),
+            ),
+            ListTile(
+              title: const Text('개인정보 안내'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const PrivacyNoticeScreen()),
+              ),
             ),
             ListTile(
               title: const Text('오픈소스 라이선스'),
