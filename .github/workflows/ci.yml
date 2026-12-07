@@ -107,6 +107,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: baroieum-android
+          retention-days: 3
           if-no-files-found: error
           path: |
             client/build/app/outputs/flutter-apk/app-release.apk
@@ -143,6 +144,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: baroieum-windows
+          retention-days: 3
           if-no-files-found: error
           path: |
             client/build/installer/BaroIeum-Setup.exe
@@ -174,6 +176,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: baroieum-ios-unsigned
+          retention-days: 3
           if-no-files-found: error
           path: client/build/baroieum-ios-unsigned.zip
 
